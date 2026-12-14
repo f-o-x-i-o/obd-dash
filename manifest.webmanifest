@@ -1,6 +1,6 @@
 {
  "name": "Foxio Car Diagnostics",
- "short_name": "Foxio Car",
+ "short_name": "Foxio Car Diagnostics",
  "description": "Foxio Car Diagnostics: tablero OBD2 en vivo para adaptadores ELM327 Bluetooth BLE.",
  "lang": "es",
  "start_url": "./",

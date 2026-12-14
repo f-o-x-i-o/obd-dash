@@ -958,5 +958,6 @@ $('#brForget').onclick = () => { BR.token = ''; LS.set('bridge:tok', ''); BR.cfg
 if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá Chrome en Android o en la computadora. El simulador funciona igual.', 'warn');
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
+setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
 window.__obd = { S, BR, OBD, runOp, SC };
 }
