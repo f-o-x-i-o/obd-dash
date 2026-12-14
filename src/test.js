@@ -39,6 +39,18 @@ r = O.parse('7E8037F0111', '6'); eq(r.ecus['7E8'], [0x7F, 0x01, 0x11], 'respuest
 r = O.parse('18DAF110064100BE3EB813', '7'); eq(!!r.ecus['18DAF110'], true, 'CAN 29 bits');
 // Protocolo viejo ISO 9141: 48 6B 10 41 0C 1A F8 chk
 r = O.parse('486B10410C1AF8C4', '3'); near(O.decode(0x0C, O.split01(r.ecus['10'])[0x0C]).v, 1726, 'ISO9141 rpm');
+// Fórmulas y datos propios, con bytes reales del Tiggo
+near(O.compile('U16(A,B)/2560')([0x71, 0xCA]), 11.378, 'fórmula batería Chery');
+near(O.compile('A*0.75-48')([0x5E]), 22.5, 'fórmula temperatura Chery');
+near(O.compile('-(A+2)*3/(B-1)')([4, 3]), -9, 'precedencia y unario');
+near(O.compile('S16(A,B)/10')([0xFF, 0xF6]), -1, 'S16');
+for (const bad of ['alert(1)', 'A;B', 'window', 'A=1', 'constructor', 'U16(A', '']) { let th = false; try { O.compile(bad); } catch (e) { th = true; } eq(th, true, 'rechaza "' + bad + '"'); }
+eq(O.registerCustom([{ name: 'x', req: '220104', formula: 'U16(A,B)/4' }, { name: 'malo', req: '2E0104' }, { name: 'borra', req: '04' }]).length, 2, 'registerCustom rechaza escrituras');
+r = O.parse('7E8 05 62 01 0A 71 CA 00 00', '6'); near(O.decode(0x10000, r.ecus['7E8'].slice(3)).v, 0x71CA / 4, 'dato propio decodifica');
+eq(O.byId('22:0104').custom, true, 'byId dato propio'); eq(O.byId('0C').n, 'RPM', 'byId estándar');
+O.registerCustom([]);
+eq(O.dtcText('P0340'), 'Sensor de leva A: circuito (banco 1)', 'texto P0340'); eq(O.dtcText('P1234').includes('propio de la marca'), true, 'texto genérico por rango');
+f.answer('ATH1'); r = O.parse(f.answer('22010A'), '6'); near(O.compile('U16(A,B)/2560')(r.ecus['7E8'].slice(3)), 14.1, 'simulador modo 22');
 console.log('PIDs en la tabla:', O.T.length, ' con fórmula:', O.T.filter((e) => e.f).length);
 // Freeze frame real 020C00 con ATH1
 r = O.parse('7E8 05 42 0C 00 17 E4', '6'); const d = r.ecus['7E8']; near(O.decode(0x0C, d.slice(3)).v, 1529, 'freeze rpm');

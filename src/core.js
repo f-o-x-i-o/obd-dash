@@ -424,11 +424,128 @@ const OBD = (() => {
         if (p === 0x02) return frame('7E8', [0x49, 0x02, 0x01, ...'SIMULADO000000001'.split('').map((x) => x.charCodeAt(0))]);
         return 'NO DATA';
       }
+      if (mode === 0x22) {
+        const did = body.substr(2, 4); const s = sim();
+        const w16 = (v) => { v = Math.max(0, Math.min(65535, Math.round(v))); return [v >> 8, v & 255]; };
+        const m = { '0104': w16(s.rpm * 4), '0108': w16(s.spd * 100), '0103': [Math.round((s.ect + 48) / 0.75)], '010A': w16(14.1 * 2560), '01A3': w16(s.map * 256) }[did];
+        return m ? frame('7E8', [0x62, parseInt(did.substr(0, 2), 16), parseInt(did.substr(2, 2), 16), ...m]) : frame('7E8', [0x7F, 0x22, 0x31]);
+      }
       return frame('7E8', [0x7F, mode, 0x11]);
     }
     return { answer, sim };
   }
 
-  return { T, byPid, BITMAP, H, hexToBytes, bytesToHex, parse, mainEcu, split01, bitmapToPids, decode, dtcs, vin, decodeDTC, FakeELM };
+  // ---------- Fórmulas de datos propios (evaluador sin eval) ----------
+  // Variables A..Z = bytes de la respuesta; operadores + - * / y paréntesis; funciones de FN.
+  const FN = {
+    U16: (a, b) => a * 256 + b, S16: (a, b) => { const v = a * 256 + b; return v > 32767 ? v - 65536 : v; },
+    S8: (a) => (a > 127 ? a - 256 : a), U24: (a, b, c) => a * 65536 + b * 256 + c, U32: (a, b, c, d) => a * 16777216 + b * 65536 + c * 256 + d,
+    BIT: (a, n) => (a >> n) & 1, MIN: Math.min, MAX: Math.max, ABS: Math.abs
+  };
+  function compile(src) {
+    const s = String(src).toUpperCase().replace(/\s+/g, '');
+    if (!s || s.length > 120) throw new Error('fórmula vacía o demasiado larga');
+    let i = 0;
+    const expr = () => { let n = term(); while (s[i] === '+' || s[i] === '-') { const o = s[i++], l = n, r = term(); n = o === '+' ? (d) => l(d) + r(d) : (d) => l(d) - r(d); } return n; };
+    const term = () => { let n = unary(); while (s[i] === '*' || s[i] === '/') { const o = s[i++], l = n, r = unary(); n = o === '*' ? (d) => l(d) * r(d) : (d) => l(d) / r(d); } return n; };
+    const unary = () => { if (s[i] === '-') { i++; const r = unary(); return (d) => -r(d); } return atom(); };
+    const atom = () => {
+      if (s[i] === '(') { i++; const n = expr(); if (s[i++] !== ')') throw new Error('falta cerrar un paréntesis'); return n; }
+      let m = /^[0-9]*\.?[0-9]+/.exec(s.slice(i));
+      if (m) { i += m[0].length; const v = parseFloat(m[0]); return () => v; }
+      m = /^[A-Z][A-Z0-9]*/.exec(s.slice(i));
+      if (m) {
+        i += m[0].length; const name = m[0];
+        if (s[i] === '(') {
+          const f = FN[name]; if (!f) throw new Error('función desconocida: ' + name);
+          i++; const args = [];
+          if (s[i] !== ')') { args.push(expr()); while (s[i] === ',') { i++; args.push(expr()); } }
+          if (s[i++] !== ')') throw new Error('falta cerrar un paréntesis');
+          return (d) => f(...args.map((a) => a(d)));
+        }
+        if (name.length === 1) { const k = name.charCodeAt(0) - 65; return (d) => (k < d.length ? d[k] : NaN); }
+        throw new Error('variable desconocida: ' + name);
+      }
+      throw new Error('no entiendo "' + s.slice(i, i + 8) + '"');
+    };
+    const f = expr();
+    if (i < s.length) throw new Error('sobra "' + s.slice(i) + '"');
+    return f;
+  }
+  const READ_REQ = /^(22|21|01|09)[0-9A-F]{2,6}$/;
+  function registerCustom(list) {
+    for (let i = T.length - 1; i >= 0; i--) if (T[i].custom) { byPid.delete(T[i].p); T.splice(i, 1); }
+    const errs = [];
+    list.forEach((x, i) => {
+      try {
+        const req = String(x.req || '').replace(/\s+/g, '').toUpperCase();
+        if (!READ_REQ.test(req)) throw new Error('pedido inválido: sólo lecturas (modos 01, 09, 21 y 22)');
+        const fn = x.formula ? compile(x.formula) : null;
+        const e = { p: 0x10000 + i, id: req.slice(0, 2) + ':' + req.slice(2), n: String(x.name || req).slice(0, 80), u: String(x.unit || '').slice(0, 12), l: 0, f: fn,
+          lo: fn ? (x.min != null ? +x.min : 0) : null, hi: fn ? (x.max != null ? +x.max : 100) : null, c: String(x.cat || 'Propios').slice(0, 30), b: false, custom: true, req, formula: String(x.formula || ''), user: !!x.user };
+        T.push(e); byPid.set(e.p, e);
+      } catch (err) { errs.push((x.name || x.req || '?') + ': ' + err.message); }
+    });
+    return errs;
+  }
+  const byId = (id) => T.find((e) => e.id === id);
+
+  // ---------- Perfiles de marca ----------
+  const PROFILES = [{
+    id: 'chery-marelli', name: 'Chery con ECU Marelli IAW 9GC (Tiggo 2 1.5)', cat: 'Chery (inferido)', wmi: ['LVV'],
+    nota: 'Escalas deducidas comparando con las lecturas estándar en un Tiggo 2 2018; no hay documentación de Chery que las confirme.',
+    pids: [
+      { name: 'RPM (dato Chery)', req: '220104', formula: 'U16(A,B)/4', unit: 'rpm', min: 0, max: 7000 },
+      { name: 'Velocidad (dato Chery)', req: '220108', formula: 'U16(A,B)/100', unit: 'km/h', min: 0, max: 200 },
+      { name: 'Temperatura del motor (dato Chery)', req: '220103', formula: 'A*0.75-48', unit: '°C', min: -40, max: 130 },
+      { name: 'Batería (dato Chery)', req: '22010A', formula: 'U16(A,B)/2560', unit: 'V', min: 9, max: 16 },
+      { name: 'Presión de admisión (dato Chery)', req: '2201A3', formula: 'U16(A,B)/256', unit: 'kPa', min: 0, max: 255 },
+      { name: 'Chery 010B (sin identificar)', req: '22010B' },
+      { name: 'Chery 0452 (sin identificar)', req: '220452' }
+    ]
+  }];
+
+  // ---------- Textos de códigos de falla ----------
+  const DTC = {
+    P0010: 'Actuador de la leva de admisión: circuito (banco 1)', P0011: 'Leva de admisión demasiado avanzada o sistema lento (banco 1)', P0012: 'Leva de admisión demasiado retrasada (banco 1)',
+    P0013: 'Actuador de la leva de escape: circuito (banco 1)', P0014: 'Leva de escape demasiado avanzada (banco 1)', P0015: 'Leva de escape demasiado retrasada (banco 1)',
+    P0016: 'Cigüeñal y leva no coinciden (banco 1, sensor A)', P0017: 'Cigüeñal y leva no coinciden (banco 1, sensor B)',
+    P0030: 'Calentador de la sonda lambda: circuito (banco 1, sensor 1)', P0036: 'Calentador de la sonda lambda: circuito (banco 1, sensor 2)',
+    P0100: 'Caudalímetro (MAF): circuito', P0101: 'Caudalímetro (MAF): fuera de rango', P0102: 'Caudalímetro (MAF): señal baja', P0103: 'Caudalímetro (MAF): señal alta',
+    P0105: 'Sensor de presión de admisión (MAP): circuito', P0106: 'Sensor MAP: fuera de rango', P0107: 'Sensor MAP: señal baja', P0108: 'Sensor MAP: señal alta',
+    P0110: 'Sensor de temperatura del aire: circuito', P0112: 'Sensor de temperatura del aire: señal baja', P0113: 'Sensor de temperatura del aire: señal alta',
+    P0115: 'Sensor de temperatura del refrigerante: circuito', P0116: 'Sensor de temperatura del refrigerante: fuera de rango', P0117: 'Sensor de temperatura del refrigerante: señal baja', P0118: 'Sensor de temperatura del refrigerante: señal alta',
+    P0120: 'Sensor de mariposa o pedal A: circuito', P0121: 'Sensor de mariposa o pedal A: fuera de rango', P0122: 'Sensor de mariposa o pedal A: señal baja', P0123: 'Sensor de mariposa o pedal A: señal alta',
+    P0125: 'El motor no llega a la temperatura para regular la mezcla', P0128: 'Termostato: el motor no llega a la temperatura de trabajo',
+    P0130: 'Sonda lambda: circuito (banco 1, sensor 1)', P0131: 'Sonda lambda: tensión baja (banco 1, sensor 1)', P0132: 'Sonda lambda: tensión alta (banco 1, sensor 1)', P0133: 'Sonda lambda: respuesta lenta (banco 1, sensor 1)', P0134: 'Sonda lambda: sin actividad (banco 1, sensor 1)', P0135: 'Calentador de la sonda lambda (banco 1, sensor 1)',
+    P0136: 'Sonda lambda: circuito (banco 1, sensor 2)', P0137: 'Sonda lambda: tensión baja (banco 1, sensor 2)', P0138: 'Sonda lambda: tensión alta (banco 1, sensor 2)', P0140: 'Sonda lambda: sin actividad (banco 1, sensor 2)', P0141: 'Calentador de la sonda lambda (banco 1, sensor 2)',
+    P0171: 'Mezcla pobre (banco 1)', P0172: 'Mezcla rica (banco 1)', P0174: 'Mezcla pobre (banco 2)', P0175: 'Mezcla rica (banco 2)',
+    P0200: 'Inyectores: circuito', P0201: 'Inyector del cilindro 1: circuito', P0202: 'Inyector del cilindro 2: circuito', P0203: 'Inyector del cilindro 3: circuito', P0204: 'Inyector del cilindro 4: circuito',
+    P023D: 'La presión de admisión (MAP) no coincide con la del sensor de sobrealimentación A',
+    P0300: 'Fallas de encendido en varios cilindros', P0301: 'Falla de encendido en el cilindro 1', P0302: 'Falla de encendido en el cilindro 2', P0303: 'Falla de encendido en el cilindro 3', P0304: 'Falla de encendido en el cilindro 4', P0305: 'Falla de encendido en el cilindro 5', P0306: 'Falla de encendido en el cilindro 6',
+    P0325: 'Sensor de detonación 1: circuito', P0335: 'Sensor de cigüeñal A: circuito', P0336: 'Sensor de cigüeñal A: fuera de rango',
+    P0340: 'Sensor de leva A: circuito (banco 1)', P0341: 'Sensor de leva A: fuera de rango (banco 1)',
+    P0351: 'Bobina A: circuito', P0352: 'Bobina B: circuito', P0353: 'Bobina C: circuito', P0354: 'Bobina D: circuito',
+    P0400: 'EGR: flujo incorrecto', P0401: 'EGR: flujo insuficiente', P0420: 'Catalizador con eficiencia baja (banco 1)', P0430: 'Catalizador con eficiencia baja (banco 2)',
+    P0440: 'Sistema de vapores de combustible (EVAP)', P0441: 'EVAP: purga incorrecta', P0442: 'EVAP: fuga chica', P0443: 'EVAP: válvula de purga, circuito', P0446: 'EVAP: venteo', P0455: 'EVAP: fuga grande', P0456: 'EVAP: fuga muy chica',
+    P0500: 'Sensor de velocidad del vehículo', P0505: 'Control de ralentí', P0506: 'Ralentí más bajo de lo esperado', P0507: 'Ralentí más alto de lo esperado',
+    P0560: 'Tensión del sistema', P0562: 'Tensión del sistema baja', P0563: 'Tensión del sistema alta',
+    P0601: 'Computadora: error de memoria', P0606: 'Computadora: falla del procesador', P0700: 'La caja automática registró una falla',
+    P2096: 'Mezcla pobre después del catalizador (banco 1)', P2097: 'Mezcla rica después del catalizador (banco 1)',
+    P2135: 'Los dos sensores de mariposa no coinciden', P2138: 'Los dos sensores del pedal no coinciden',
+    P2187: 'Mezcla pobre en ralentí (banco 1)', P2188: 'Mezcla rica en ralentí (banco 1)', P2195: 'Sonda lambda clavada en pobre (banco 1, sensor 1)', P2196: 'Sonda lambda clavada en rica (banco 1, sensor 1)',
+    U0001: 'Bus CAN de alta velocidad', U0100: 'Sin comunicación con la computadora del motor', U0101: 'Sin comunicación con la computadora de la caja', U0121: 'Sin comunicación con el ABS', U0140: 'Sin comunicación con la computadora de carrocería', U0155: 'Sin comunicación con el tablero'
+  };
+  function dtcText(code) {
+    if (DTC[code]) return DTC[code];
+    const own = code[1] === '1' || (code[0] === 'P' && code[1] === '3' && code[2] < '4') ? ' (código propio de la marca)' : '';
+    if (code[0] === 'B') return 'Carrocería' + own;
+    if (code[0] === 'C') return 'Chasis' + own;
+    if (code[0] === 'U') return 'Red de comunicación' + own;
+    const area = { '0': 'Mezcla de aire y combustible', '1': 'Mezcla de aire y combustible', '2': 'Inyección', '3': 'Encendido o fallas de combustión', '4': 'Control de emisiones', '5': 'Velocidad, ralentí o entradas auxiliares', '6': 'Computadora y sus salidas', '7': 'Transmisión', '8': 'Transmisión', '9': 'Transmisión', 'A': 'Propulsión híbrida' }[code[2]] || 'Motor o transmisión';
+    return area + own;
+  }
+
+  return { compile, registerCustom, byId, PROFILES, dtcText, READ_REQ, T, byPid, BITMAP, H, hexToBytes, bytesToHex, parse, mainEcu, split01, bitmapToPids, decode, dtcs, vin, decodeDTC, FakeELM };
 })();
 if (typeof module !== 'undefined') module.exports = OBD;

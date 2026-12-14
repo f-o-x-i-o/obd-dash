@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f1316">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>OBD en vivo</title>
 <meta name="description" content="Tablero OBD2 en vivo para adaptadores ELM327 Bluetooth BLE: muestra los datos que informa cada auto, lee códigos de falla, registra en el teléfono y deja que Claude lo opere a través de un buzón en GitHub.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,6 +14,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0f1316;--panel:#171d22;--panel2:#1d252c;--line:#2a333c;--ink:#eaf0f4;--mute:#8e9aa6;--acc:#ff6a3d;--ok:#4cc38a;--warn:#f0b43c;--err:#ff5d5d;--num:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
@@ -37,12 +41,22 @@ button.ghost{background:transparent}
 <header class="top"><div class="wrap">
   <h1>OBD <span>en vivo</span></h1>
   <div class="conn">
+    <button id="bInstall" hidden>Instalar app</button>
     <button id="bConn" class="pri">Conectar adaptador</button>
     <button id="bAll" class="ghost" title="Muestra todos los dispositivos Bluetooth, por si el adaptador tiene otro nombre">Ver todos</button>
     <button id="bDemo" class="ghost">Probar con simulador</button>
     <button id="bDisc" hidden>Desconectar</button>
   </div>
 </div></header>
+<style>
+#alerts{display:grid;gap:1px;background:var(--line)}
+.al{display:flex;gap:12px;align-items:center;padding:10px 16px;background:#451a15;color:#ffe0da}
+.al.warn{background:#40300c;color:#ffecc0}
+.al svg{flex:none;width:30px;height:30px}
+.al>div{flex:1}.al b{display:block;font:600 18px/1.2 var(--num)}.al span{display:block;font-size:14px}
+.al button{min-height:40px;background:transparent;border-color:currentColor;color:inherit;flex:none}
+</style>
+<div id="alerts" role="alert" hidden></div>
 <p id="st" role="status">Cargando…</p>
 <div id="claudeBusy" hidden>Claude está usando el adaptador…</div>
 
@@ -74,6 +88,7 @@ body[data-conn="0"] .big .num{color:var(--line)}
     <button id="bCodes">Códigos de falla</button>
     <button id="bLogs">Registros</button>
     <button id="bCsv">Exportar CSV</button>
+    <button id="bCar">Auto y datos propios</button>
     <button id="bBridge">Puente con Claude</button>
   </div>
   <p id="count"></p>
@@ -115,13 +130,20 @@ dialog::backdrop{background:#000a}
 .dh h2{margin:0;font:600 24px/1.1 var(--num)}
 .db{padding:4px 18px 20px}
 .db h3{font:600 18px/1.2 var(--num);margin:18px 0 6px}
-#dtVal{font:700 52px/1 var(--num);font-variant-numeric:tabular-nums;margin:6px 0 8px}
-#dtChart{width:100%;height:240px;color:var(--acc);--mute:#8e9aa6;--line:#2a333c;display:block;background:var(--bg);border-radius:10px}
-.wins{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.wins button{min-height:36px;padding:0 12px}
-.wins button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
-.stats dt{color:var(--mute);font-size:13px}.stats dd{margin:0;font:600 20px/1.2 var(--num)}
+dialog.full{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:var(--bg)}
+dialog.full[open]{display:grid;grid-template-rows:auto minmax(150px,1fr) auto auto auto}
+.sh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:10px 14px}
+.sh>div:first-child{flex:1 1 150px}
+.sh h2{margin:0;font:600 20px/1.15 var(--num)}.sh .mute{font-size:13px}
+#dtVal{font:700 clamp(28px,6vw,48px)/1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap;margin-inline-start:auto}
+#scope{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.sc{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 14px}
+.knob{display:flex;align-items:center;gap:6px}.knob span{color:var(--mute);font-size:13px}.knob b{min-width:96px;text-align:center;font:600 16px var(--num)}
+.knob button{min-width:44px;padding:0;font-size:20px}
+.sc button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.sinfo{padding:0 14px 6px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 16px}
+.more{padding:0 14px 10px;font-size:14px}.more summary{min-height:36px;cursor:pointer;color:var(--mute)}
+.more .form{grid-template-columns:repeat(2,minmax(0,1fr));max-width:420px}
 .vals{list-style:none;padding:0;margin:8px 0}.vals li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .codes{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}.codes li{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
 .codes b{font:600 20px var(--num);color:var(--acc)}.codes a{color:var(--mute);font-size:13px;margin-left:6px}
@@ -138,18 +160,46 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 .sess{list-style:none;padding:0;margin:0}.sess li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.sess li div{flex:1 1 220px;font-size:15px}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}}
 </style>
-<dialog id="dDetail">
-  <div class="dh"><div><h2 id="dtTitle"></h2><div class="mute" id="dtPid"></div></div><button data-close aria-label="Cerrar">Cerrar</button></div>
-  <div class="db">
-    <div id="dtVal">—</div>
-    <div class="wins" role="group" aria-label="Ventana del gráfico">
-      <button data-win="30000" aria-pressed="false">30 s</button><button data-win="60000" aria-pressed="true">1 min</button><button data-win="300000" aria-pressed="false">5 min</button><button data-win="0" aria-pressed="false">Todo</button>
+<dialog id="dDetail" class="full">
+  <div class="sh"><div><h2 id="dtTitle"></h2><div class="mute" id="dtPid"></div></div><div id="dtVal">—</div><button data-close>Cerrar</button></div>
+  <canvas id="scope" aria-label="Gráfico del dato en el tiempo"></canvas>
+  <div class="sc">
+    <div class="knob"><span>Base de tiempo</span><button id="tM" aria-label="Menos tiempo por división">−</button><b id="tLbl"></b><button id="tP" aria-label="Más tiempo por división">+</button></div>
+    <div class="knob"><span>Amplitud</span><button id="vM" aria-label="Menos amplitud por división">−</button><b id="vLbl"></b><button id="vP" aria-label="Más amplitud por división">+</button></div>
+    <div class="knob"><span>Posición</span><button id="yDn" aria-label="Bajar la traza">▼</button><button id="yUp" aria-label="Subir la traza">▲</button></div>
+    <button id="scAuto" aria-pressed="true">Auto</button>
+    <button id="scHold" aria-pressed="false">Pausa</button>
+    <button id="scFull">Pantalla completa</button>
+  </div>
+  <div class="sinfo"><span id="dtStats"></span><span id="dtCur"></span><span id="dtRaw"></span></div>
+  <details class="more"><summary>Alarma, valores y ayuda</summary>
+    <div class="form">
+      <label>Avisar si baja de<input type="number" id="almMin" step="any" inputmode="decimal"></label>
+      <label>Avisar si sube de<input type="number" id="almMax" step="any" inputmode="decimal"></label>
     </div>
-    <canvas id="dtChart"></canvas>
-    <dl class="stats" id="dtStats"></dl>
     <ul class="vals" id="dtVals"></ul>
-    <p class="note" id="dtRaw"></p>
-    <p class="note">Mientras esta ventana está abierta, el dato se consulta lo más rápido posible.</p>
+    <p class="note">Arrastrá hacia arriba o abajo para mover la traza. En pausa, arrastrá hacia los costados para ir atrás en el tiempo. Con mouse, la rueda cambia la base de tiempo y Shift + rueda la amplitud. Mientras esta vista está abierta, el dato se consulta lo más rápido posible.</p>
+  </details>
+</dialog>
+
+<dialog id="dCar">
+  <div class="dh"><h2>Auto y datos propios</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note">Los datos estándar de OBD2 se detectan solos en cualquier auto. Acá se suman los datos propios de cada marca, que no están en la norma y hay que calibrar auto por auto.</p>
+    <div class="form"><label>Perfil de marca<select id="carProf"></select></label></div>
+    <p class="note" id="carNote"></p>
+    <h3>Datos propios activos</h3>
+    <div id="carList"></div>
+    <h3>Agregar un dato</h3>
+    <div class="form">
+      <label>Nombre<input type="text" id="cpName"></label>
+      <label>Pedido en hexadecimal (ej. 220104)<input type="text" id="cpReq" autocomplete="off" autocapitalize="characters"></label>
+      <label>Fórmula sobre los bytes de la respuesta: A es el primero, B el segundo (ej. U16(A,B)/4)<input type="text" id="cpFormula" autocomplete="off"></label>
+      <label>Unidad<input type="text" id="cpUnit"></label>
+      <div class="row"><button class="pri" id="cpAdd">Agregar y probar</button></div>
+      <p class="note" id="cpMsg"></p>
+    </div>
+    <p class="note">Sólo se aceptan pedidos de lectura (modos 01, 09, 21 y 22). Funciones: U16(A,B), S16(A,B), S8(A), U24(A,B,C), BIT(A,n). Sin fórmula, el dato se muestra en crudo. Con el puente activo, Claude puede probar pedidos y cargar estos datos por vos.</p>
   </div>
 </dialog>
 
