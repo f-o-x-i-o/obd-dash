@@ -385,7 +385,7 @@ const OBD = (() => {
       const c = cmd.replace(/\s+/g, '').toUpperCase();
       if (c.startsWith('AT')) {
         const a = c.slice(2);
-        if (a === 'Z' || a === 'WS') { Object.assign(st, { h: false, s: true, e: true }); return 'ELM327 v1.5 (simulado)'; }
+        if (a === 'Z' || a === 'WS') { Object.assign(st, { h: false, s: true, e: true, hdr: '7DF' }); return 'ELM327 v1.5 (simulado)'; }
         if (a === 'I') return 'ELM327 v1.5 (simulado)';
         if (a === 'RV') return (sim().rpm > 0 ? 14.1 : 12.3).toFixed(1) + 'V';
         if (a === 'DPN') return 'A6';
@@ -399,6 +399,10 @@ const OBD = (() => {
       if (!/^[0-9A-F]+$/.test(c)) return '?';
       const body = c.length % 2 ? c.slice(0, -1) : c;
       const mode = parseInt(body.substr(0, 2), 16);
+      // Como la ECU Marelli del Tiggo 2: por dirección física rechaza los modos estándar (7F xx 11).
+      const phys = st.hdr === '7E0';
+      if (phys && mode <= 0x0A) return frame('7E8', [0x7F, mode, 0x11]);
+      if (!phys && mode === 0x22) return 'NO DATA';
       if (mode === 0x01) {
         const pids = hexToBytes(body.slice(2));
         const out = [0x41];

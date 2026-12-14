@@ -50,7 +50,7 @@ r = O.parse('7E8 05 62 01 0A 71 CA 00 00', '6'); near(O.decode(0x10000, r.ecus['
 eq(O.byId('22:0104').custom, true, 'byId dato propio'); eq(O.byId('0C').n, 'RPM', 'byId estándar');
 O.registerCustom([]);
 eq(O.dtcText('P0340'), 'Sensor de leva A: circuito (banco 1)', 'texto P0340'); eq(O.dtcText('P1234').includes('propio de la marca'), true, 'texto genérico por rango');
-f.answer('ATH1'); r = O.parse(f.answer('22010A'), '6'); near(O.compile('U16(A,B)/2560')(r.ecus['7E8'].slice(3)), 14.1, 'simulador modo 22');
+f.answer('ATH1'); f.answer('ATSH7E0'); r = O.parse(f.answer('0100'), '6'); eq(r.ecus['7E8'].slice(0, 3), [0x7F, 0x01, 0x11], 'simulador: modo 01 rechazado por dirección física'); r = O.parse(f.answer('22010A'), '6'); near(O.compile('U16(A,B)/2560')(r.ecus['7E8'].slice(3)), 14.1, 'simulador modo 22'); f.answer('ATSH7DF'); eq(O.parse(f.answer('22010A'), '6').err, 'NO DATA', 'simulador: modo 22 sólo por dirección física');
 console.log('PIDs en la tabla:', O.T.length, ' con fórmula:', O.T.filter((e) => e.f).length);
 // Freeze frame real 020C00 con ATH1
 r = O.parse('7E8 05 42 0C 00 17 E4', '6'); const d = r.ecus['7E8']; near(O.decode(0x0C, d.slice(3)).v, 1529, 'freeze rpm');

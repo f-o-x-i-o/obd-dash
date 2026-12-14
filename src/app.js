@@ -22,7 +22,7 @@ const S = {
   t: null, elm: null, proto: '6', isCan: true, ecu: '7E8', phys: false, connected: false, demo: false,
   supported: new Set(), batch: 1, vin: null, version: '', volt: '', data: new Map(),
   fav: new Set(LS.get('fav', ['0C', '0D', '05', '42'])), focus: new Set(), visible: new Set(),
-  running: false, pause: false, fails: 0, badFrames: 0, log: [], req: 0, rate: 0, pidRate: 0, pidN: 0,
+  running: false, pause: 0, fails: 0, badFrames: 0, log: [], req: 0, rate: 0, pidRate: 0, pidN: 0,
   onlyAvail: LS.get('onlyAvail', true), q: '', lastData: 0,
   codes: { guardados: [], pendientes: [], t: 0 }, alerts: [], profile: null
 };
@@ -145,18 +145,38 @@ async function init() {
   const pr = OBD.parse(r.text, S.proto);
   if (!Object.keys(pr.ecus).length) throw new Error(/NO DATA|UNABLE|ERROR|VACÍO/.test(pr.err || '') ? 'el auto no responde. ¿Está el contacto puesto?' : (pr.err || 'respuesta vacía'));
   S.ecu = OBD.mainEcu(pr);
-  S.phys = false;
-  if (S.isCan && S.ecu === '7E8') { await e.send('ATSH7E0'); S.phys = true; }
+  S.hdrPhys = false;
+}
+// Los modos estándar (01 a 0A) van por dirección funcional: hay ECUs que los rechazan por dirección física.
+// Los datos propios (modo 22) van por dirección física a la ECU de motor.
+function hdrCmds() {
+  if (!S.isCan) return null;
+  if (S.ecu === '7E8') return ['ATSH7DF', 'ATSH7E0'];
+  if (S.ecu === '18DAF110') return ['ATSHDB33F1', 'ATSHDA10F1'];
+  return null;
+}
+async function setHdr(phys) {
+  const h = hdrCmds();
+  if (!h || S.hdrPhys === phys) return;
+  await S.elm.send(h[phys ? 1 : 0], 1500);
+  S.hdrPhys = phys;
+}
+let hdrLock = Promise.resolve();
+function ask(cmd, ms, phys = false) {
+  const run = async () => { await setHdr(phys); return S.elm.send(cmd, ms); };
+  const p = hdrLock.then(run, run);
+  hdrLock = p.then(() => {}, () => {});
+  return p;
 }
 async function restoreFormat() {
   for (const c of ['ATE0', 'ATS0', 'ATH1']) await S.elm.send(c, 1500);
-  if (S.phys) await S.elm.send('ATSH7E0');
+  S.hdrPhys = null; await setHdr(false);
 }
 async function discover() {
   setStatus('Leyendo qué datos informa el auto…');
   const sup = new Set();
   for (let base = 0; base <= 0xE0; base += 0x20) {
-    const r = OBD.parse((await S.elm.send('01' + H(base), 3000)).text, S.proto);
+    const r = OBD.parse((await ask('01' + H(base), 3000)).text, S.proto);
     const d = r.ecus[S.ecu] || r.ecus[OBD.mainEcu(r)];
     const m = d ? OBD.split01(d)[base] : null;
     if (!m) break;
@@ -165,11 +185,11 @@ async function discover() {
     if (!pids.includes(base + 0x20)) break;
   }
   S.supported = sup;
-  S.vin = OBD.vin(OBD.parse((await S.elm.send('0902', 4000)).text, S.proto));
+  S.vin = OBD.vin(OBD.parse((await ask('0902', 4000)).text, S.proto));
   S.batch = 1;
   const bt = [...sup].filter((p) => OBD.byPid.get(p) && OBD.byPid.get(p).b).slice(0, 3);
   if (S.isCan && bt.length >= 2) {
-    const r = OBD.parse((await S.elm.send('01' + bt.map(H).join(''), 3000)).text, S.proto);
+    const r = OBD.parse((await ask('01' + bt.map(H).join(''), 3000)).text, S.proto);
     const m = OBD.split01(r.ecus[S.ecu] || [], bt);
     if (bt.every((p) => m[p])) S.batch = 6;
   }
@@ -178,7 +198,8 @@ async function discover() {
   await applyProfile();
   S.codes = { guardados: [], pendientes: [], t: 0 };
   await refreshCodes();
-  setStatus('Conectado. ' + sup.size + ' datos disponibles' + (S.batch > 1 ? ', pedidos agrupados de a ' + S.batch : '') + '.', 'ok');
+  if (sup.size) setStatus('Conectado. ' + sup.size + ' datos disponibles' + (S.batch > 1 ? ', pedidos agrupados de a ' + S.batch : '') + '.', 'ok');
+  else setStatus('El adaptador conectó, pero el auto no informó ningún dato. Revisá que el contacto esté puesto y volvé a conectar.', 'warn');
   buildGrid();
 }
 async function onDrop() {
@@ -216,7 +237,7 @@ function store(p, bytes, t) {
 }
 async function readCustom(p) {
   const e = OBD.byPid.get(p);
-  const pr = OBD.parse((await S.elm.send(e.req, 2500)).text, S.proto);
+  const pr = OBD.parse((await ask(e.req, 2500, true)).text, S.proto);
   const d = pr.ecus[S.ecu] || pr.ecus[OBD.mainEcu(pr)];
   const rq = OBD.hexToBytes(e.req);
   if (d && d[0] === rq[0] + 0x40 && rq.slice(1).every((b, i) => d[1 + i] === b) && d.length > rq.length) store(p, d.slice(rq.length), Date.now());
@@ -245,21 +266,21 @@ async function applyProfile() {
 async function setCustom(list) {
   LS.set('custom:' + (S.vin || 'sin-vin'), list);
   if (!S.connected) return { errores: [], pids: [] };
-  S.pause = true;
-  try { const r = await applyProfile(); buildGrid(); return r; } finally { S.pause = false; }
+  S.pause++;
+  try { const r = await applyProfile(); buildGrid(); return r; } finally { S.pause--; }
 }
 async function refreshCodes() {
   if (S.codesBusy || !S.elm) return;
-  S.codesBusy = true; S.pause = true;
+  S.codesBusy = true; S.pause++;
   try {
-    const g = OBD.dtcs(OBD.parse((await S.elm.send('03', 4000)).text, S.proto), S.isCan);
-    const pe = OBD.dtcs(OBD.parse((await S.elm.send('07', 4000)).text, S.proto), S.isCan);
+    const g = OBD.dtcs(OBD.parse((await ask('03', 4000)).text, S.proto), S.isCan);
+    const pe = OBD.dtcs(OBD.parse((await ask('07', 4000)).text, S.proto), S.isCan);
     S.codes = { guardados: [...new Set(g.map((x) => x.code))], pendientes: [...new Set(pe.map((x) => x.code))], t: Date.now() };
-  } catch (e) { S.codes.t = Date.now(); } finally { S.pause = false; S.codesBusy = false; }
+  } catch (e) { S.codes.t = Date.now(); } finally { S.pause--; S.codesBusy = false; }
 }
 async function readPids(pids, ms = 2500) {
   if (pids.length === 1 && (OBD.byPid.get(pids[0]) || {}).custom) return readCustom(pids[0]);
-  const r = await S.elm.send('01' + pids.map(H).join(''), ms);
+  const r = await ask('01' + pids.map(H).join(''), ms);
   const pr = OBD.parse(r.text, S.proto);
   const d = pr.ecus[S.ecu] || pr.ecus[OBD.mainEcu(pr)];
   const m = d ? OBD.split01(d, pids) : {};
@@ -298,20 +319,20 @@ setInterval(() => {
 // ---------- Códigos ----------
 async function readDTCs() {
   if (!S.connected) throw new Error('No hay adaptador conectado');
-  S.pause = true;
+  S.pause++;
   try {
     const out = {};
     for (const [k, m] of [['guardados', '03'], ['pendientes', '07'], ['permanentes', '0A']]) {
-      const pr = OBD.parse((await S.elm.send(m, 4000)).text, S.proto);
+      const pr = OBD.parse((await ask(m, 4000)).text, S.proto);
       out[k] = OBD.dtcs(pr, S.isCan);
     }
     const ff = [];
-    const pr = OBD.parse((await S.elm.send('020000', 3000)).text, S.proto);
+    const pr = OBD.parse((await ask('020000', 3000)).text, S.proto);
     const d = pr.ecus[S.ecu];
     if (d && d[0] === 0x42) {
       const pids = OBD.bitmapToPids(0, d.slice(3, 7)).filter((p) => !OBD.BITMAP.includes(p));
       for (const p of pids) {
-        const r = OBD.parse((await S.elm.send('02' + H(p) + '00', 2500)).text, S.proto);
+        const r = OBD.parse((await ask('02' + H(p) + '00', 2500)).text, S.proto);
         const x = r.ecus[S.ecu];
         if (x && x[0] === 0x42 && x[1] === p) {
           const dd = OBD.decode(p, x.slice(3));
@@ -322,7 +343,7 @@ async function readDTCs() {
     }
     out.foto = ff;
     return out;
-  } finally { S.pause = false; }
+  } finally { S.pause--; }
 }
 
 // ---------- Interfaz ----------
@@ -551,7 +572,7 @@ function tickAlerts() {
   if (S.connected) {
     const m = S.data.get(0x01), raw = m && m.last ? OBD.hexToBytes(m.last.raw) : null;
     const mil = raw ? !!(raw[0] & 0x80) : false, n = raw ? raw[0] & 0x7f : null;
-    if (!S.codesBusy && ((n != null && n !== S.codes.guardados.length && now - S.codes.t > 15000) || now - S.codes.t > 120000)) refreshCodes();
+    if (!S.codesBusy && !S.pause && ((n != null && n !== S.codes.guardados.length && now - S.codes.t > 15000) || now - S.codes.t > 120000)) refreshCodes();
     if (mil || S.codes.guardados.length) a.push({ k: 'mil:' + S.codes.guardados.join(), sev: 'err', t: mil ? 'Testigo de motor encendido' : 'El auto tiene códigos de falla guardados', d: S.codes.guardados.length ? S.codes.guardados.map((c) => c + ': ' + OBD.dtcText(c)) : [(n || 0) + ' códigos guardados'], btn: 'codes' });
     if (S.codes.pendientes.length) a.push({ k: 'pend:' + S.codes.pendientes.join(), sev: 'warn', t: 'Fallas detectadas en este viaje, todavía sin confirmar', d: S.codes.pendientes.map((c) => c + ': ' + OBD.dtcText(c)), btn: 'codes' });
     for (const id in ALM) {
@@ -798,8 +819,8 @@ async function runOp(c) {
     case 'status': return { re, ok: true, estado: statusObj() };
     case 'snapshot': return { re, ok: true, estado: statusObj(), valores: snapshot() };
     case 'read': {
-      need(); S.pause = true;
-      try { for (const p of toPids(c.pids)) await readPids([p]); } finally { S.pause = false; }
+      need(); S.pause++;
+      try { for (const p of toPids(c.pids)) await readPids([p]); } finally { S.pause--; }
       return { re, ok: true, valores: snapshot(toPids(c.pids)) };
     }
     case 'record': {
@@ -826,8 +847,9 @@ async function runOp(c) {
     }
     case 'dtc': need(); return Object.assign({ re, ok: true }, await readDTCs());
     case 'elm': {
-      need(); S.pause = true; const results = [];
+      need(); S.pause++; const results = [];
       try {
+        await hdrLock;
         for (const cmd of (c.cmds || []).slice(0, 40)) {
           const why = blocked(cmd);
           if (why) { results.push({ cmd, bloqueado: why }); continue; }
@@ -835,7 +857,7 @@ async function runOp(c) {
           results.push({ cmd, respuesta: r.text, timeout: !!r.timeout });
         }
         await restoreFormat();
-      } finally { S.pause = false; }
+      } finally { S.pause--; }
       return { re, ok: true, resultados: results };
     }
     default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set'] };
