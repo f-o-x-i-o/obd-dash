@@ -1,2 +1,13 @@
-# obd-dash
-Dashboard OBD2 en vivo por Web Bluetooth (ELM327 BLE)
+# OBD en vivo
+
+Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computadora) y habla por Web Bluetooth con adaptadores ELM327 BLE.
+
+- Descubre qué datos informa cada auto (bitmaps del modo 01) y muestra sólo esos, entre los ~190 que define la norma.
+- Consulta agrupando hasta 6 PIDs por pedido en autos CAN.
+- Lee códigos de falla guardados, pendientes y permanentes, y la foto de la falla (modo 02). No borra códigos.
+- Graba cada conexión en el teléfono (IndexedDB), con GPS y acelerómetro opcionales, y exporta a CSV.
+- Se reconecta sola cada 1 o 5 minutos si Chrome recuerda el adaptador (`navigator.bluetooth.getDevices`).
+- Puente con Claude: un buzón en un issue del repo privado `obd-bridge`.
+- Simulador incluido para probar sin auto.
+
+Todo está en `index.html`. Fuentes en `src/` (`core.js`: tabla de PIDs, parser y simulador; `app.js`: transporte, driver, interfaz, registro y puente).
