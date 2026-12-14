@@ -7,6 +7,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+const APP_VERSION = '/*VER*/';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -364,7 +365,8 @@ function paintStatus() {
     ['Perfil', S.connected ? (S.profile || 'OBD2 genérico') : '—'],
     ['Batería', S.volt || '—'],
     ['Ritmo', S.connected ? S.rate + ' pedidos/s · ' + S.pidRate + ' datos/s' : '—'],
-    ['Puente con Claude', BR.cfg.on && BR.token ? (BR.err ? 'error: ' + BR.err : 'activo') : 'apagado']
+    ['Puente con Claude', BR.cfg.on && BR.token ? (BR.err ? 'error: ' + BR.err : 'activo') : 'apagado'],
+    ['Versión de la app', APP_VERSION]
   ];
   $('#meta').innerHTML = items.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('');
 }
