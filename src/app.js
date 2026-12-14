@@ -509,10 +509,10 @@ function drawScope() {
   c.setLineDash([6, 5]); c.strokeStyle = '#ff5d5d';
   for (const v of [al.min, al.max]) if (v != null) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(L + pw, Y(v)); c.stroke(); }
   c.setLineDash([]);
-  c.strokeStyle = '#ff6a3d'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath();
+  c.strokeStyle = '#f47413'; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath();
   pts.forEach((s, i) => { const x = X(s[0]), y = Y(s[1]); i ? c.lineTo(x, y) : c.moveTo(x, y); });
   c.stroke();
-  if (pts.length && pts.length < 120) { c.fillStyle = '#ff6a3d'; for (const s of pts) { c.beginPath(); c.arc(X(s[0]), Y(s[1]), 2.5, 0, 6.3); c.fill(); } }
+  if (pts.length && pts.length < 120) { c.fillStyle = '#f47413'; for (const s of pts) { c.beginPath(); c.arc(X(s[0]), Y(s[1]), 2.5, 0, 6.3); c.fill(); } }
   let curTxt = '';
   if (SC.cur != null && pts.length) {
     const tc = t0 + (SC.cur - L) / pw * 10 * tdiv; let best = pts[0];

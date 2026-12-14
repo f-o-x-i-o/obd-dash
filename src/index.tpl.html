@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f1316">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>OBD en vivo</title>
-<meta name="description" content="Tablero OBD2 en vivo para adaptadores ELM327 Bluetooth BLE: muestra los datos que informa cada auto, lee códigos de falla, registra en el teléfono y deja que Claude lo opere a través de un buzón en GitHub.">
+<title>Foxio Car Diagnostics</title>
+<meta name="description" content="Foxio Car Diagnostics: tablero OBD2 en vivo para adaptadores ELM327 Bluetooth BLE: muestra los datos que informa cada auto, lee códigos de falla, registra en el teléfono y deja que Claude lo opere a través de un buzón en GitHub.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0f1316;--panel:#171d22;--panel2:#1d252c;--line:#2a333c;--ink:#eaf0f4;--mute:#8e9aa6;--acc:#ff6a3d;--ok:#4cc38a;--warn:#f0b43c;--err:#ff5d5d;--num:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}
+:root{color-scheme:dark;--bg:#0f1316;--panel:#171d22;--panel2:#1d252c;--line:#2a333c;--ink:#eaf0f4;--mute:#8e9aa6;--acc:#f47413;--ok:#4cc38a;--warn:#f0b43c;--err:#ff5d5d;--num:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{overscroll-behavior-y:contain}
@@ -33,15 +33,17 @@ button.ghost{background:transparent}
 <style>
 .top{border-bottom:1px solid var(--line);background:var(--panel)}
 .top .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:14px}
-.top h1{margin:0;font:600 26px/1.05 var(--num);letter-spacing:.01em}
-.top h1 span{color:var(--acc)}
+.top h1{margin:0;font:600 26px/1.05 var(--num);letter-spacing:.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1 img{width:40px;height:40px;flex:none}
+.top h1 span{color:var(--acc)}.top h1 .b{color:var(--ink);font-weight:700;margin-right:-4px}
+@media(max-width:480px){.top h1{font-size:22px}.top h1 img{width:34px;height:34px}}
 .conn{display:flex;flex-wrap:wrap;gap:8px}
 #st{margin:0;padding:10px 16px;font-size:15px;border-bottom:1px solid var(--line);background:var(--bg)}
 #st[data-k=ok]{color:var(--ok)}#st[data-k=warn]{color:var(--warn)}#st[data-k=err]{color:var(--err)}
 #claudeBusy{background:var(--acc);color:#1a0b05;font-weight:600;padding:6px 16px;text-align:center}
 </style>
 <header class="top"><div class="wrap">
-  <h1>OBD <span>en vivo</span></h1>
+  <h1><img src="logo-fox.png" alt="" width="40" height="40"><span class="b">Foxio</span> <span>Car Diagnostics</span></h1>
   <div class="conn">
     <button id="bInstall" hidden>Instalar app</button>
     <button id="bConn" class="pri">Conectar adaptador</button>
@@ -112,7 +114,7 @@ body[data-conn="0"] .big .num{color:var(--line)}
 .tile .num.txt{font:500 17px/1.25 Barlow,system-ui}
 .tile.off{opacity:.38}.tile.off .num{font-size:16px;font-family:Barlow,system-ui}
 .tile.stale .num{color:var(--mute)}
-.tile.fav{border-color:#5a3326}
+.tile.fav{border-color:#5a3a1c}
 .empty{color:var(--mute)}
 @media(max-width:420px){.tile{min-height:120px;padding:9px 10px}.tile .num{font-size:26px}}
 </style>
