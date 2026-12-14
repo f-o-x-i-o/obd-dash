@@ -288,15 +288,17 @@ const OBD = (() => {
     return { raw: bytesToHex(bytes), v: null, txt: r };
   }
   // Códigos de falla desde respuesta de modo 03/07/0A.
-  function dtcs(res, isCan) {
+  // sid: servicio esperado en la respuesta (0x43 para 03, 0x47 para 07, 0x4A para 0A). Descarta respuestas de otro pedido.
+  function dtcs(res, isCan, sid) {
     const out = [];
+    const ok = (b) => (sid ? b === sid : [0x43, 0x47, 0x4A].includes(b));
     for (const h in res.ecus) {
       if (isCan) {
         const d = res.ecus[h];
-        if (![0x43, 0x47, 0x4A].includes(d[0])) continue;
+        if (!ok(d[0])) continue;
         for (let i = 2; i + 1 < d.length; i += 2) { const c = decodeDTC(d[i], d[i + 1]); if (c) out.push({ ecu: h, code: c }); }
       } else {
-        for (const d of res.frames[h] || []) for (let i = 1; i + 1 < d.length; i += 2) { const c = decodeDTC(d[i], d[i + 1]); if (c) out.push({ ecu: h, code: c }); }
+        for (const d of res.frames[h] || []) { if (!ok(d[0])) continue; for (let i = 1; i + 1 < d.length; i += 2) { const c = decodeDTC(d[i], d[i + 1]); if (c) out.push({ ecu: h, code: c }); } }
       }
     }
     return out;

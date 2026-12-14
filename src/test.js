@@ -19,6 +19,7 @@ eq(O.decode(0x01, O.split01(r.ecus['7E8'])[0x01]).vals[0][1], 'ENCENDIDO', 'test
 // DTC multi-frame real (ATH1 ATS1): modo 03 con 3 códigos
 r = O.parse('7E8 10 08 43 03 00 11 03 40 \r\n7E8 21 02 3D 00 00 00 00 00 \r\n', '6');
 eq(O.dtcs(r, true).map((x) => x.code), ['P0011', 'P0340', 'P023D'], 'DTC 03 multi-frame');
+eq(O.dtcs(r, true, 0x47).length, 0, 'una respuesta de 03 no cuenta como pendientes');
 // Multi-frame UDS real (19 04): longitud 0x2B
 r = O.parse('7E8 10 2B 59 04 00 11 61 CD \r\n7E8 21 00 0A 60 82 61 01 04 \r\n7E8 22 12 8C 01 0B 05 1E 01 \r\n7E8 23 08 0B 58 04 53 00 01 \r\n7E8 24 03 B6 01 0A 89 08 01 \r\n', '6');
 eq([r.ecus['7E8'].length, r.incomplete], [34, true], 'ISO-TP incompleto detectado');

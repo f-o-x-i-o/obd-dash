@@ -274,8 +274,8 @@ async function refreshCodes() {
   if (S.codesBusy || !S.elm) return;
   S.codesBusy = true; S.pause++;
   try {
-    const g = OBD.dtcs(OBD.parse((await ask('03', 4000)).text, S.proto), S.isCan);
-    const pe = OBD.dtcs(OBD.parse((await ask('07', 4000)).text, S.proto), S.isCan);
+    const g = OBD.dtcs(OBD.parse((await ask('03', 4000)).text, S.proto), S.isCan, 0x43);
+    const pe = OBD.dtcs(OBD.parse((await ask('07', 4000)).text, S.proto), S.isCan, 0x47);
     S.codes = { guardados: [...new Set(g.map((x) => x.code))], pendientes: [...new Set(pe.map((x) => x.code))], t: Date.now() };
   } catch (e) { S.codes.t = Date.now(); } finally { S.pause--; S.codesBusy = false; }
 }
@@ -322,10 +322,11 @@ async function readDTCs() {
   if (!S.connected) throw new Error('No hay adaptador conectado');
   S.pause++;
   try {
-    const out = {};
-    for (const [k, m] of [['guardados', '03'], ['pendientes', '07'], ['permanentes', '0A']]) {
-      const pr = OBD.parse((await ask(m, 4000)).text, S.proto);
-      out[k] = OBD.dtcs(pr, S.isCan);
+    const out = { crudo: {} };
+    for (const [k, m, sid] of [['guardados', '03', 0x43], ['pendientes', '07', 0x47], ['permanentes', '0A', 0x4A]]) {
+      const r = await ask(m, 4000);
+      out.crudo[m] = (r.text || '') + (r.timeout ? ' [sin respuesta completa]' : '');
+      out[k] = OBD.dtcs(OBD.parse(r.text, S.proto), S.isCan, sid);
     }
     const ff = [];
     const pr = OBD.parse((await ask('020000', 3000)).text, S.proto);
@@ -772,6 +773,8 @@ async function showCodes() {
     const list = (k, t) => '<h3>' + t + '</h3>' + (r[k].length ? '<ul class="codes">' + r[k].map((c) => '<li><b>' + c.code + '</b> <a href="https://www.google.com/search?q=' + c.code + '+OBD2" target="_blank" rel="noopener">buscar</a></li>').join('') + '</ul>' : '<p class="mute">Ninguno.</p>');
     box.innerHTML = list('guardados', 'Guardados') + list('pendientes', 'Pendientes') + list('permanentes', 'Permanentes') +
       '<h3>Foto de la falla (modo 02)</h3>' + (r.foto.length ? '<table class="stack"><thead><tr><th>Dato</th><th>Valor</th><th>Crudo</th></tr></thead><tbody>' + r.foto.map((f) => '<tr><td data-l="Dato">' + esc(f.nombre) + '</td><td data-l="Valor">' + esc(typeof f.valor === 'object' ? JSON.stringify(f.valor) : f.valor) + ' ' + esc(f.unidad) + '</td><td data-l="Crudo">' + f.crudo + '</td></tr>').join('') + '</tbody></table>' : '<p class="mute">El auto no guardó foto.</p>') +
+      '<p class="mute">Guardados: confirmados, son los que prenden el testigo. Pendientes: detectados en el ciclo de manejo actual o el último, todavía sin confirmar; si un código está en las dos listas, la falla volvió a aparecer en el último ciclo. Permanentes: no se borran con un escáner, sólo cuando el auto comprueba que la falla se fue.</p>' +
+      '<details class="more"><summary>Respuestas crudas del auto</summary><pre class="log">' + esc(Object.entries(r.crudo).map(([k, v]) => k + ': ' + v).join('\n')) + '</pre></details>' +
       '<p class="mute">Esta app sólo lee. No tiene botón para borrar códigos, así no se pierde la foto de la falla.</p>';
   } catch (e) { box.innerHTML = '<p>Error: ' + esc(e.message) + '</p>'; }
 }
