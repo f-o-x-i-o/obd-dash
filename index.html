@@ -58,6 +58,7 @@ button.ghost{background:transparent}
     <button id="bConn" class="pri">Conectar adaptador</button>
     <button id="bAll" class="ghost" title="Muestra todos los dispositivos Bluetooth, por si el adaptador tiene otro nombre">Ver todos</button>
     <button id="bDemo" class="ghost">Probar con simulador</button>
+    <button id="bHealth" class="ghost">Salud del auto</button>
     <button id="bDisc" hidden>Desconectar</button>
   </div>
 </div></header>
@@ -99,7 +100,6 @@ body[data-conn="0"] .big .num{color:var(--line)}
     <input id="q" type="search" placeholder="Buscar dato (ej. temperatura, 0C, sondas)" aria-label="Buscar dato">
     <label><input id="only" type="checkbox"> Sólo los que informa el auto</label>
     <button id="bCodes">Códigos de falla</button>
-    <button id="bHealth">Salud del auto</button>
     <button id="bLogs">Registros</button>
     <button id="bCsv">Exportar CSV</button>
     <button id="bCar">Auto y datos propios</button>
@@ -1054,7 +1054,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '15/12 13:23';
+const APP_VERSION = '15/12 13:33';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
