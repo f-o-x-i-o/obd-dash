@@ -12,6 +12,7 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 - Alertas arriba de todo: testigo de motor, códigos guardados y pendientes con su texto, y alarmas por umbral configurables.
 - Datos propios de cada marca (pedidos de lectura con fórmula) y perfiles por marca. Incluye un perfil de Chery con ECU Marelli IAW 9GC cuyas escalas son inferidas, sin documentación del fabricante.
 - Instalable desde Chrome (PWA) en Android y en computadora; funciona sin señal una vez abierta.
+- Varios autos: cada auto guarda lo suyo (salud, datos propios, datos que informa). Se reconoce por el VIN, que la app pide por el modo 09 y, si no contesta, por 22F190 (así lo informa el Chery Tiggo). Si el auto no informa el VIN, la app pregunta qué auto es y lo recuerda para ese adaptador. Arriba se ve el auto activo, con un botón para cambiarlo y ver los datos de otro.
 - Salud del auto: aprende cómo se comporta cada auto y avisa cuando algo cambia de forma sostenida (ver abajo).
 - Simulador incluido para probar sin auto, también para Salud del auto.
 

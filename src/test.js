@@ -23,6 +23,9 @@ eq(O.dtcs(r, true, 0x47).length, 0, 'una respuesta de 03 no cuenta como pendient
 // Multi-frame UDS real (19 04): longitud 0x2B
 r = O.parse('7E8 10 2B 59 04 00 11 61 CD \r\n7E8 21 00 0A 60 82 61 01 04 \r\n7E8 22 12 8C 01 0B 05 1E 01 \r\n7E8 23 08 0B 58 04 53 00 01 \r\n7E8 24 03 B6 01 0A 89 08 01 \r\n', '6');
 eq([r.ecus['7E8'].length, r.incomplete], [34, true], 'ISO-TP incompleto detectado');
+// VIN real del Tiggo por 22F190 (log 14/12): 17 caracteres válidos
+r = O.parse('7E8 10 14 62 F1 90 4C 56 56 \r\n7E8 21 44 42 31 31 42 31 4A \r\n7E8 22 45 30 30 34 33 36 31 \r\n\r\n>', '6'); eq(/^[A-HJ-NPR-Z0-9]{17}$/.test(O.vin(r)), true, 'VIN por 22F190 (real)');
+eq(/^[A-HJ-NPR-Z0-9]{17}$/.test(O.vin(O.parse('7E8 03 7F 22 31', '6')) || ''), false, '22F190 rechazado: sin VIN');
 // Multi-PID armado como CAN
 r = O.parse('7E8100B410C00000D00\r7E821053F422C6F00', '6');
 const m = O.split01(r.ecus['7E8'], [0x0C, 0x0D, 0x05, 0x42]);
