@@ -59,6 +59,7 @@ button.ghost{background:transparent}
     <button id="bAll" class="ghost" title="Muestra todos los dispositivos Bluetooth, por si el adaptador tiene otro nombre">Ver todos</button>
     <button id="bDemo" class="ghost">Probar con simulador</button>
     <button id="bHealth" class="ghost">Salud del auto</button>
+    <button id="bCarSel" class="ghost">Auto: —</button>
     <button id="bDisc" hidden>Desconectar</button>
   </div>
 </div></header>
@@ -252,6 +253,18 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
       <p class="note"><b>Qué tan confiable es.</b> En pruebas con autos sin fallas dio menos de un aviso falso por auto y por año. En un motor de banco con fallas provocadas detectó pérdidas de aire grandes en la admisión y sensores de aire con errores de 10 % o más. No se probó todavía con fallas reales en autos de calle, y la anticipación no está medida.</p>
       <p class="note"><b>Qué no cubre.</b> Catalizador, sondas de oxígeno, encendido, caja, frenos y todo lo que no pase por esos cuatro números. El testigo de motor y los códigos de falla se siguen mostrando aparte.</p>
     </details>
+  </div>
+</dialog>
+
+<dialog id="dCars">
+  <div class="dh"><h2>¿Qué auto es?</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note" id="csNote"></p>
+    <div id="csList"></div>
+    <div class="form" id="csNew">
+      <label>Auto nuevo (ej. Tiggo, el de mi señora)<input type="text" id="csName" autocomplete="off"></label>
+      <div class="row"><button class="pri" id="csAdd">Crear y usar</button></div>
+    </div>
   </div>
 </dialog>
 
@@ -1054,7 +1067,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '15/12 13:33';
+const APP_VERSION = '15/12 14:47';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -1169,6 +1182,7 @@ async function connect(demo, all, known) {
     buildGrid();
     if (t.dev) LS.set('lastDevId', t.dev.id);
     await startSession();
+    if (S.askCar) openCars(true);
     keepAwake();
     paintConn();
     loop();
@@ -1233,7 +1247,8 @@ async function discover() {
     if (!pids.includes(base + 0x20)) break;
   }
   S.supported = sup;
-  S.vin = OBD.vin(OBD.parse((await ask('0902', 4000)).text, S.proto));
+  S.vin = await readVin();
+  S.askCar = pickCar();
   S.batch = 1;
   const bt = [...sup].filter((p) => OBD.byPid.get(p) && OBD.byPid.get(p).b).slice(0, 3);
   if (S.isCan && bt.length >= 2) {
@@ -1242,7 +1257,7 @@ async function discover() {
     if (bt.every((p) => m[p])) S.batch = 6;
   }
   for (const p of sup) if (OBD.byPid.get(p) && OBD.byPid.get(p).st) await readPids([p]);
-  LS.set('car:' + (S.vin || 'sin-vin'), { sup: [...sup].map(H), proto: S.proto, t: Date.now() });
+  LS.set('car:' + carKey(), { sup: [...sup].map(H), proto: S.proto, t: Date.now() });
   await applyProfile();
   S.codes = { guardados: [], pendientes: [], t: 0 };
   await refreshCodes();
@@ -1296,7 +1311,7 @@ async function applyProfile() {
   const mode = LS.get('profile', 'auto');
   const built = OBD.PROFILES.find((p) => (mode === 'auto' ? S.vin && p.wmi.some((w) => S.vin.startsWith(w)) : p.id === mode));
   S.profile = built ? built.name : null;
-  const user = LS.get('custom:' + (S.vin || 'sin-vin'), []).map((x) => Object.assign({}, x, { cat: 'Propios', user: true }));
+  const user = LS.get('custom:' + carKey(), []).map((x) => Object.assign({}, x, { cat: 'Propios', user: true }));
   const norm = (r) => String(r || '').replace(/\s+/g, '').toUpperCase();
   const base = built ? built.pids.filter((x) => !user.some((u) => norm(u.req) === x.req)).map((x) => Object.assign({ cat: built.cat }, x)) : [];
   for (const p of [...S.supported]) if (p >= 0x10000) { S.supported.delete(p); S.data.delete(p); }
@@ -1312,7 +1327,7 @@ async function applyProfile() {
   return { errores, pids };
 }
 async function setCustom(list) {
-  LS.set('custom:' + (S.vin || 'sin-vin'), list);
+  LS.set('custom:' + carKey(), list);
   if (!S.connected) return { errores: [], pids: [] };
   S.pause++;
   try { const r = await applyProfile(); buildGrid(); return r; } finally { S.pause--; }
@@ -1410,6 +1425,7 @@ function paintStatus() {
     ['Adaptador', S.t ? S.t.name + (S.version ? ' · ' + S.version : '') : '—'],
     ['Protocolo', S.connected ? (S.isCan ? 'CAN' : 'K-Line / J1850') + ' (' + S.proto + ')' : '—'],
     ['VIN', S.vin || '—'],
+    ['Auto', S.car === 'simulador' ? 'simulador' : carName(S.car || LS.get('lastCar', null))],
     ['Perfil', S.connected ? (S.profile || 'OBD2 genérico') : '—'],
     ['Batería', S.volt || '—'],
     ['Ritmo', S.connected ? S.rate + ' pedidos/s · ' + S.pidRate + ' datos/s' : '—'],
@@ -1662,10 +1678,10 @@ function paintCar() {
     return '<li><div><b>' + esc(e.n) + '</b><br><span class="mute">' + e.req + (e.formula ? ' · ' + esc(e.formula) : '') + ' · ' + (S.supported.has(e.p) ? 'responde' + (d && d.last ? ': ' + esc(valueOf(e, d.last)) + ' ' + esc(e.u) : '') : 'no responde') + '</span></div>' + (e.user ? '<button class="ghost" data-cdel="' + e.req + '">Quitar</button>' : '') + '</li>';
   }).join('') + '</ul>' : '<p class="mute">Ninguno todavía.</p>';
 }
-$('#carProf').onchange = async (ev) => { LS.set('profile', ev.target.value); await setCustom(LS.get('custom:' + (S.vin || 'sin-vin'), [])); paintCar(); };
+$('#carProf').onchange = async (ev) => { LS.set('profile', ev.target.value); await setCustom(LS.get('custom:' + carKey(), [])); paintCar(); };
 $('#carList').addEventListener('click', async (ev) => {
   const b = ev.target.closest('[data-cdel]'); if (!b) return;
-  await setCustom(LS.get('custom:' + (S.vin || 'sin-vin'), []).filter((x) => String(x.req).replace(/\s+/g, '').toUpperCase() !== b.dataset.cdel)); paintCar();
+  await setCustom(LS.get('custom:' + carKey(), []).filter((x) => String(x.req).replace(/\s+/g, '').toUpperCase() !== b.dataset.cdel)); paintCar();
 });
 $('#cpAdd').onclick = async () => {
   const x = { name: $('#cpName').value.trim(), req: $('#cpReq').value.replace(/\s+/g, '').toUpperCase(), formula: $('#cpFormula').value.trim(), unit: $('#cpUnit').value.trim() };
@@ -1674,7 +1690,7 @@ $('#cpAdd').onclick = async () => {
   try { if (x.formula) OBD.compile(x.formula); } catch (e) { msg.textContent = 'Fórmula: ' + e.message; return; }
   if (!S.connected) { msg.textContent = 'Conectá el adaptador para poder probarlo.'; return; }
   msg.textContent = 'Probando…';
-  const list = LS.get('custom:' + (S.vin || 'sin-vin'), []).filter((y) => String(y.req).replace(/\s+/g, '').toUpperCase() !== x.req); list.push(x);
+  const list = LS.get('custom:' + carKey(), []).filter((y) => String(y.req).replace(/\s+/g, '').toUpperCase() !== x.req); list.push(x);
   const r = await setCustom(list), hit = r.pids.find((p) => p.id === x.req.slice(0, 2) + ':' + x.req.slice(2));
   msg.textContent = hit && hit.responde ? 'Responde: ' + (hit.valor != null ? hit.valor + ' ' + x.unit : 'crudo ' + hit.crudo) + '. Ya está en el tablero.' : 'El auto no respondió a ese pedido. Quedó guardado; lo podés quitar de la lista.';
   paintCar();
@@ -1695,8 +1711,7 @@ function idb() {
 const tx = (store, mode, fn) => idb().then((d) => new Promise((res, rej) => { const t = d.transaction(store, mode); const out = fn(t); t.oncomplete = () => res(out); t.onerror = () => rej(t.error); }));
 async function startSession() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  if (S.vin && !S.demo) LS.set('salud:lastVin', S.vin);
-  DB.sess = { id: Date.now(), inicio: new Date().toISOString(), fin: null, vin: S.vin, adaptador: S.t ? S.t.name : '', simulador: S.demo, filas: 0 };
+  DB.sess = { id: Date.now(), inicio: new Date().toISOString(), fin: null, vin: S.vin, car: S.demo ? 'simulador' : carKey(), adaptador: S.t ? S.t.name : '', simulador: S.demo, filas: 0 };
   try { await tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(DB.sess)); } catch (e) { DB.sess = null; setStatus('No puedo guardar en el teléfono: ' + e.message, 'warn'); }
   if (REC.gps) startGps();
   if (REC.acc) startAcc();
@@ -1713,7 +1728,7 @@ async function flush() {
   try { await tx(['rows', 'sessions'], 'readwrite', (t) => { const r = t.objectStore('rows'); for (const x of rows) r.add(x); t.objectStore('sessions').put(sess); }); } catch (e) { setStatus('Error al guardar el registro: ' + e.message, 'warn'); }
 }
 setInterval(flush, 2000);
-async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) healthTrip(se).catch(() => {}); }
+async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) healthTrip(se).catch(() => {}); if (S.car === 'simulador') { S.car = null; paintCarSel(); } }
 // Acelerómetro: promedio de ventanas de 100 ms (10 filas por segundo)
 let accSum = null, accTimer = null;
 function onMotion(e) {
@@ -1818,15 +1833,17 @@ setInterval(async () => {
 // ---------- Salud del auto: avisos de cambio respecto del propio auto (cálculo en src/health.js) ----------
 const HL = { demo: null, eval: null, evalT: 0 };
 const hlKey = (vin) => 'salud:' + (vin || 'sin-vin');
-const hlVin = () => S.vin || LS.get('salud:lastVin', null);
+const hlVin = () => (S.connected && !S.demo ? carKey() : LS.get('lastCar', null) || LS.get('salud:lastVin', null));
 const hlLoad = (vin) => LS.get(hlKey(vin), null) || SALUD.newState();
 // Al cerrar cada conexión: resumen del viaje y guardado. El simulador de conexión no cuenta.
 async function healthTrip(se) {
   if (se.simulador) return;
   const rows = (await sessionRows(se.id)).filter((r) => typeof r.v === 'number').map((r) => ({ t: r.t, id: r.p, v: r.v }));
-  const st = hlLoad(se.vin), tr = SALUD.addTrip(st, SALUD.toTable(rows), se.id);
+  const key = se.car || se.vin;
+  if (!key || key === 'sin-vin') return; // sin auto elegido no se mezcla con nada
+  const st = hlLoad(key), tr = SALUD.addTrip(st, SALUD.toTable(rows), se.id);
   if (!tr) return;
-  LS.set(hlKey(se.vin), st);
+  LS.set(hlKey(key), st);
   HL.eval = null; tickAlerts();
 }
 const hlState = () => HL.demo || hlLoad(hlVin());
@@ -1842,7 +1859,7 @@ function paintHealth() {
   const st = hlState(), ev = SALUD.evaluate(st), info = st.info || {};
   $('#hlCar').textContent = HL.demo
     ? 'Ejemplo simulado: 45 viajes inventados por el simulador para mostrar cómo funciona. No son datos de ningún auto y no se guardan.'
-    : 'Viajes válidos analizados: ' + st.trips.length + (hlVin() ? ' · VIN ' + hlVin() : '') + '. Un viaje cuenta si dura 10 minutos o más.';
+    : (hlVin() ? carName(hlVin()) : 'Ningún auto elegido') + ' · viajes válidos analizados: ' + st.trips.length + '. Un viaje cuenta si dura 10 minutos o más.' + (S.connected && carKey() === 'sin-vin' ? ' Este viaje no se va a analizar hasta que elijas qué auto es.' : '');
   $('#hlCards').innerHTML = SALUD.KEYS.map((k) => {
     const r = ev[k];
     const det = r.detalle || (r.estado === 'normal' ? 'Dentro de lo habitual para este auto. Puede ver cambios de ' + String(r.ve).replace('.', ',') + ' ' + r.unit + ' o más.'
@@ -1885,6 +1902,68 @@ $('#hlDemo').addEventListener('click', (ev) => {
   setTimeout(() => { HL.demo = SALUD.demoState(b.dataset.hldemo); HL.demo.escenario = b.dataset.hldemo; paintHealth(); }, 30);
 });
 $('#bHealth').onclick = openHealth;
+
+// ---------- Autos: cada auto guarda lo suyo (salud, datos propios, datos que informa) ----------
+// Clave del auto: el VIN si el auto lo informa (0902, o 22F190 en autos como el Chery Tiggo).
+// Sin VIN: un auto con nombre elegido por el usuario, recordado por adaptador.
+const CARS = { list: LS.get('cars', []), byDev: LS.get('carByDev', {}) };
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
+const carKey = () => S.car || 'sin-vin';
+const carName = (k) => { const c = CARS.list.find((x) => x.key === k); return c ? c.name : k && k.length === 17 ? 'Auto ' + k.slice(-6) : 'Sin elegir'; };
+function saveCars() { LS.set('cars', CARS.list); LS.set('carByDev', CARS.byDev); }
+function addCar(key, name) { let c = CARS.list.find((x) => x.key === key); if (!c) { c = { key, name: name || carName(key) }; CARS.list.push(c); } else if (name) c.name = name; saveCars(); return c; }
+// Lo guardado antes de separar autos quedó como "sin-vin": pasa una sola vez al primer auto identificado.
+function migrateSinVin(key) {
+  if (LS.get('sinVinMigrado', false) || key === 'sin-vin') return;
+  for (const p of ['custom', 'salud', 'car']) { const v = LS.get(p + ':sin-vin', null); if (v != null && LS.get(p + ':' + key, null) == null) { LS.set(p + ':' + key, v); try { localStorage.removeItem(p + ':sin-vin'); } catch (e) {} } }
+  LS.set('sinVinMigrado', true);
+}
+async function readVin() {
+  let v = OBD.vin(OBD.parse((await ask('0902', 4000)).text, S.proto));
+  if (!(v && VIN_RE.test(v)) && S.isCan) v = OBD.vin(OBD.parse((await ask('22F190', 4000, true)).text, S.proto));
+  return v && VIN_RE.test(v) ? v : null;
+}
+function setCar(key, why) {
+  const changed = S.car !== key;
+  S.car = key; if (key !== 'sin-vin') LS.set('lastCar', key);
+  if (S.t && S.t.dev && key !== 'sin-vin' && !S.vin) { CARS.byDev[S.t.dev.id] = key; saveCars(); }
+  if (DB.sess && !DB.sess.simulador && DB.sess.car !== key) { DB.sess.car = key; tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(Object.assign({}, DB.sess))).catch(() => {}); }
+  HL.eval = null; paintCarSel(); paintStatus();
+  if (changed && S.connected && !S.demo) applyProfile().then(buildGrid).catch(() => {}); // datos propios de ese auto
+}
+// Al conectar: decide qué auto es. Devuelve true si hay que preguntar.
+function pickCar() {
+  if (S.demo) { S.car = 'simulador'; paintCarSel(); return false; }
+  if (S.vin) { addCar(S.vin); migrateSinVin(S.vin); setCar(S.vin); return false; }
+  const k = S.t && S.t.dev ? CARS.byDev[S.t.dev.id] : null;
+  if (k) { setCar(k); return false; }
+  setCar('sin-vin'); return true;
+}
+function paintCarSel() { $('#bCarSel').textContent = 'Auto: ' + (S.car === 'simulador' ? 'simulador' : carName(S.car || LS.get('lastCar', null))); }
+function openCars(ask) {
+  const cur = S.car || LS.get('lastCar', null);
+  $('#csNote').textContent = ask ? 'Este auto no informa su VIN. Elegí cuál es o creá uno nuevo: la app lo recuerda para este adaptador.'
+    : S.connected && S.vin ? 'El auto conectado se identifica solo por su VIN. Acá le podés poner un nombre.'
+    : 'Elegí de qué auto ver los datos. Si un auto informa su VIN, la app lo reconoce sola al conectar.';
+  $('#csList').innerHTML = CARS.list.length ? '<ul class="sess">' + CARS.list.map((c) => '<li><div><b>' + esc(c.name) + '</b>' + (c.key === cur ? ' · activo' : '') + '<br><span class="mute">' + esc(c.key.length === 17 ? 'VIN ' + c.key : 'sin VIN') + '</span></div>' +
+    (S.connected && S.vin && c.key !== S.vin ? '' : '<button data-cuse="' + esc(c.key) + '"' + (c.key === cur ? ' disabled' : '') + '>Usar</button>') + '<button class="ghost" data-cren="' + esc(c.key) + '">Renombrar</button></li>').join('') + '</ul>' : '<p class="mute">Todavía no hay autos.</p>';
+  $('#csNew').hidden = !!(S.connected && S.vin);
+  $('#csName').value = '';
+  if (!$('#dCars').open) $('#dCars').showModal();
+}
+$('#csList').addEventListener('click', (ev) => {
+  const u = ev.target.closest('[data-cuse]');
+  if (u) { setCar(u.dataset.cuse); $('#dCars').close(); return; }
+  const r = ev.target.closest('[data-cren]');
+  if (r) { const c = CARS.list.find((x) => x.key === r.dataset.cren); const n = c && prompt('Nombre del auto', c.name); if (n && n.trim()) { c.name = n.trim(); saveCars(); paintCarSel(); openCars(false); } }
+});
+$('#csAdd').onclick = () => {
+  const n = $('#csName').value.trim(); if (!n) return;
+  const key = 'auto:' + n.toLowerCase().replace(/[^a-z0-9áéíóúñü]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36);
+  addCar(key, n); migrateSinVin(key); setCar(key); $('#dCars').close();
+};
+$('#bCarSel').onclick = () => openCars(false);
+paintCarSel();
 
 // Códigos (UI)
 async function showCodes() {
@@ -2087,7 +2166,7 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey };
 }
 
 </script>

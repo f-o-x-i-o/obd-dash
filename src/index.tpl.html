@@ -59,6 +59,7 @@ button.ghost{background:transparent}
     <button id="bAll" class="ghost" title="Muestra todos los dispositivos Bluetooth, por si el adaptador tiene otro nombre">Ver todos</button>
     <button id="bDemo" class="ghost">Probar con simulador</button>
     <button id="bHealth" class="ghost">Salud del auto</button>
+    <button id="bCarSel" class="ghost">Auto: —</button>
     <button id="bDisc" hidden>Desconectar</button>
   </div>
 </div></header>
@@ -252,6 +253,18 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
       <p class="note"><b>Qué tan confiable es.</b> En pruebas con autos sin fallas dio menos de un aviso falso por auto y por año. En un motor de banco con fallas provocadas detectó pérdidas de aire grandes en la admisión y sensores de aire con errores de 10 % o más. No se probó todavía con fallas reales en autos de calle, y la anticipación no está medida.</p>
       <p class="note"><b>Qué no cubre.</b> Catalizador, sondas de oxígeno, encendido, caja, frenos y todo lo que no pase por esos cuatro números. El testigo de motor y los códigos de falla se siguen mostrando aparte.</p>
     </details>
+  </div>
+</dialog>
+
+<dialog id="dCars">
+  <div class="dh"><h2>¿Qué auto es?</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note" id="csNote"></p>
+    <div id="csList"></div>
+    <div class="form" id="csNew">
+      <label>Auto nuevo (ej. Tiggo, el de mi señora)<input type="text" id="csName" autocomplete="off"></label>
+      <div class="row"><button class="pri" id="csAdd">Crear y usar</button></div>
+    </div>
   </div>
 </dialog>
 
