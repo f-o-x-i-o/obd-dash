@@ -586,8 +586,12 @@ function tickAlerts() {
     }
     if (S.fails > 6) a.push({ k: 'com', sev: 'warn', t: 'El auto dejó de contestar', d: ['¿Se apagó el contacto?'] });
   }
+  try {
+    if (!HL.eval || now - HL.evalT > 60000) { HL.eval = SALUD.evaluate(hlLoad(hlVin())); HL.evalT = now; }
+    for (const k of SALUD.KEYS) { const r = HL.eval[k]; if (r && (r.estado === 'cambió' || r.estado === 'fuera de rango')) a.push({ k: 'salud:' + k + ':' + r.estado, sev: 'warn', t: 'Salud del auto: ' + r.name.toLowerCase() + ' ' + r.estado, d: [r.detalle || ''], btn: 'health' }); }
+  } catch (e) {}
   S.alerts = a;
-  const html = a.map((x) => '<div class="al ' + x.sev + '">' + WARN_ICON + '<div><b>' + esc(x.t) + '</b>' + x.d.map((y) => '<span>' + esc(y) + '</span>').join('') + '</div>' + (x.btn ? '<button data-al="codes">Ver códigos</button>' : x.pid != null ? '<button data-al-pid="' + x.pid + '">Ver</button>' : '') + '</div>').join('');
+  const html = a.map((x) => '<div class="al ' + x.sev + '">' + WARN_ICON + '<div><b>' + esc(x.t) + '</b>' + x.d.map((y) => '<span>' + esc(y) + '</span>').join('') + '</div>' + (x.btn === 'health' ? '<button data-al-health>Ver salud</button>' : x.btn ? '<button data-al="codes">Ver códigos</button>' : x.pid != null ? '<button data-al-pid="' + x.pid + '">Ver</button>' : '') + '</div>').join('');
   if (html !== alHtml) { alHtml = html; const box = $('#alerts'); box.innerHTML = html; box.hidden = !a.length; }
   const keys = a.map((x) => x.k);
   if (keys.some((k) => !alKeys.includes(k)) && navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
@@ -595,6 +599,7 @@ function tickAlerts() {
 }
 $('#alerts').addEventListener('click', (ev) => {
   if (ev.target.closest('[data-al]')) showCodes();
+  if (ev.target.closest('[data-al-health]')) openHealth();
   const b = ev.target.closest('[data-al-pid]'); if (b) openDetail(+b.dataset.alPid);
 });
 
@@ -643,6 +648,7 @@ function idb() {
 const tx = (store, mode, fn) => idb().then((d) => new Promise((res, rej) => { const t = d.transaction(store, mode); const out = fn(t); t.oncomplete = () => res(out); t.onerror = () => rej(t.error); }));
 async function startSession() {
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  if (S.vin && !S.demo) LS.set('salud:lastVin', S.vin);
   DB.sess = { id: Date.now(), inicio: new Date().toISOString(), fin: null, vin: S.vin, adaptador: S.t ? S.t.name : '', simulador: S.demo, filas: 0 };
   try { await tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(DB.sess)); } catch (e) { DB.sess = null; setStatus('No puedo guardar en el teléfono: ' + e.message, 'warn'); }
   if (REC.gps) startGps();
@@ -660,7 +666,7 @@ async function flush() {
   try { await tx(['rows', 'sessions'], 'readwrite', (t) => { const r = t.objectStore('rows'); for (const x of rows) r.add(x); t.objectStore('sessions').put(sess); }); } catch (e) { setStatus('Error al guardar el registro: ' + e.message, 'warn'); }
 }
 setInterval(flush, 2000);
-async function endSession() { stopGps(); stopAcc(); await flush(); DB.sess = null; }
+async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) healthTrip(se).catch(() => {}); }
 // Acelerómetro: promedio de ventanas de 100 ms (10 filas por segundo)
 let accSum = null, accTimer = null;
 function onMotion(e) {
@@ -762,6 +768,77 @@ setInterval(async () => {
   } catch (e) {}
 }, 5000);
 
+// ---------- Salud del auto: avisos de cambio respecto del propio auto (cálculo en src/health.js) ----------
+const HL = { demo: null, eval: null, evalT: 0 };
+const hlKey = (vin) => 'salud:' + (vin || 'sin-vin');
+const hlVin = () => S.vin || LS.get('salud:lastVin', null);
+const hlLoad = (vin) => LS.get(hlKey(vin), null) || SALUD.newState();
+// Al cerrar cada conexión: resumen del viaje y guardado. El simulador de conexión no cuenta.
+async function healthTrip(se) {
+  if (se.simulador) return;
+  const rows = (await sessionRows(se.id)).filter((r) => typeof r.v === 'number').map((r) => ({ t: r.t, id: r.p, v: r.v }));
+  const st = hlLoad(se.vin), tr = SALUD.addTrip(st, SALUD.toTable(rows), se.id);
+  if (!tr) return;
+  LS.set(hlKey(se.vin), st);
+  HL.eval = null; tickAlerts();
+}
+const hlState = () => HL.demo || hlLoad(hlVin());
+function hlSpark(r) {
+  const x = r.serie; if (x.length < 2) return '';
+  const lo0 = r.banda ? r.banda[0] - r.banda[1] : Math.min(...x), hi0 = r.banda ? r.banda[0] + r.banda[1] : Math.max(...x);
+  const lo = Math.min(lo0, ...x), hi = Math.max(hi0, ...x), sp = hi - lo || 1, W = 300, Hh = 60;
+  const X = (i) => (i / (x.length - 1)) * W, Y = (v) => Hh - 4 - ((v - lo) / sp) * (Hh - 8);
+  const band = r.banda ? '<rect x="0" y="' + Y(hi0).toFixed(1) + '" width="' + W + '" height="' + Math.max(1, Y(lo0) - Y(hi0)).toFixed(1) + '" fill="currentColor" opacity=".12"/>' : '';
+  return '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="none" aria-hidden="true">' + band + '<polyline fill="none" stroke="var(--acc)" stroke-width="2" points="' + x.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/></svg>';
+}
+function paintHealth() {
+  const st = hlState(), ev = SALUD.evaluate(st), info = st.info || {};
+  $('#hlCar').textContent = HL.demo
+    ? 'Ejemplo simulado: 45 viajes inventados por el simulador para mostrar cómo funciona. No son datos de ningún auto y no se guardan.'
+    : 'Viajes válidos analizados: ' + st.trips.length + (hlVin() ? ' · VIN ' + hlVin() : '') + '. Un viaje cuenta si dura 10 minutos o más.';
+  $('#hlCards').innerHTML = SALUD.KEYS.map((k) => {
+    const r = ev[k];
+    const det = r.detalle || (r.estado === 'normal' ? 'Dentro de lo habitual para este auto. Puede ver cambios de ' + String(r.ve).replace('.', ',') + ' ' + r.unit + ' o más.'
+      : r.estado === 'sin datos' ? (k === 'caudal' ? 'El auto no informa caudal de aire, o todavía no hubo viajes válidos.' : k === 'temp' ? 'Hace falta un viaje de 30 minutos o más.' : 'Todavía no hubo viajes válidos.') : '');
+    return '<div class="hc" data-s="' + esc(r.estado) + '"><b>' + esc(r.name) + '</b><span class="st">' + esc(r.estado[0].toUpperCase() + r.estado.slice(1)) + '</span>' + hlSpark(r) + '<span class="note">' + esc(det) + '</span></div>';
+  }).join('');
+  $('#hlModel').value = info.modelo || ''; $('#hlYear').value = info.anio || ''; $('#hlKm').value = info.km || ''; $('#hlGnc').checked = !!info.gnc;
+  ['#hlModel', '#hlYear', '#hlKm', '#hlGnc', '#hlEvAdd', '#hlEvText', '#hlEvType'].forEach((id) => ($(id).disabled = !!HL.demo));
+  $$('[data-hldemo]').forEach((b) => b.setAttribute('aria-pressed', String(HL.demo ? HL.demo.escenario === b.dataset.hldemo : b.dataset.hldemo === 'real')));
+}
+function openHealth() { HL.demo = null; $('#hlMsg').textContent = ''; paintHealth(); $('#dHealth').showModal(); }
+function saveHealthInfo() {
+  if (HL.demo) return;
+  const st = hlLoad(hlVin());
+  st.info = { modelo: $('#hlModel').value.trim(), anio: +$('#hlYear').value || null, km: +$('#hlKm').value || null, gnc: $('#hlGnc').checked };
+  LS.set(hlKey(hlVin()), st); HL.eval = null; paintHealth();
+}
+['#hlModel', '#hlYear', '#hlKm', '#hlGnc'].forEach((id) => ($(id).onchange = saveHealthInfo));
+$('#hlEvAdd').onclick = () => {
+  if (HL.demo) return;
+  const b = $('#hlEvAdd');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tocá de nuevo: la app vuelve a aprender desde cero'; return; }
+  b.dataset.sure = ''; b.textContent = 'Guardar y reiniciar la referencia';
+  const st = hlLoad(hlVin());
+  SALUD.addEvent(st, { t: Date.now(), tipo: $('#hlEvType').value, texto: $('#hlEvText').value.trim(), km: +$('#hlKm').value || null, codigos: S.codes.guardados.slice() });
+  LS.set(hlKey(hlVin()), st); $('#hlEvText').value = ''; HL.eval = null;
+  $('#hlMsg').textContent = 'Guardado. La app vuelve a aprender desde el próximo viaje.';
+  paintHealth();
+};
+$('#hlExport').onclick = () => {
+  const st = hlState(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Car Diagnostics', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
+  a.download = 'salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$('#hlDemo').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-hldemo]'); if (!b) return;
+  if (b.dataset.hldemo === 'real') { HL.demo = null; paintHealth(); return; }
+  $('#hlCar').textContent = 'Simulando 45 viajes…';
+  setTimeout(() => { HL.demo = SALUD.demoState(b.dataset.hldemo); HL.demo.escenario = b.dataset.hldemo; paintHealth(); }, 30);
+});
+$('#bHealth').onclick = openHealth;
+
 // Códigos (UI)
 async function showCodes() {
   $('#dCodes').showModal();
@@ -845,6 +922,7 @@ async function runOp(c) {
       return Object.assign({ re, ok: true }, await setCustom(list));
     }
     case 'sessions': return { re, ok: true, sesiones: await sessions() };
+    case 'salud': { const st = hlLoad(hlVin()); return { re, ok: true, estado: SALUD.evaluate(st), viajes: st.trips, eventos: st.events.map((e) => ({ t: e.t, tipo: e.tipo, texto: e.texto, km: e.km, codigos: e.codigos, viajes_previos: e.antes.length })), info: st.info }; }
     case 'history': {
       const pids = toPids(c.pids); const secs = +c.seconds || 60; const now = Date.now(); const series = {};
       for (const p of pids) series[ID(p)] = (S.data.get(p) ? S.data.get(p).ser : []).filter((s) => now - s[0] <= secs * 1000).map((s) => [s[0] - now, +s[1].toFixed(3)]);
@@ -865,7 +943,7 @@ async function runOp(c) {
       } finally { S.pause--; }
       return { re, ok: true, resultados: results };
     }
-    default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set'] };
+    default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set', 'salud'] };
   }
 }
 async function reply(obj) {
@@ -962,5 +1040,5 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
-window.__obd = { S, BR, OBD, runOp, SC };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL };
 }

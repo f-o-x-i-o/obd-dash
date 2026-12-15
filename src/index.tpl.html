@@ -99,6 +99,7 @@ body[data-conn="0"] .big .num{color:var(--line)}
     <input id="q" type="search" placeholder="Buscar dato (ej. temperatura, 0C, sondas)" aria-label="Buscar dato">
     <label><input id="only" type="checkbox"> Sólo los que informa el auto</label>
     <button id="bCodes">Códigos de falla</button>
+    <button id="bHealth">Salud del auto</button>
     <button id="bLogs">Registros</button>
     <button id="bCsv">Exportar CSV</button>
     <button id="bCar">Auto y datos propios</button>
@@ -170,6 +171,12 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:start;
 pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;white-space:pre-wrap;max-height:200px;overflow:auto}
 .note{font-size:14px;color:var(--mute)}
 .note a{color:var(--ink)}
+.hl{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:10px 0}
+.hl .hc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
+.hl .hc b{font:600 18px/1.2 var(--num)}.hl .hc .st{font-size:14px;font-weight:600}
+.hl .hc[data-s="normal"] .st{color:var(--ok)}.hl .hc[data-s="cambió"] .st{color:var(--warn)}.hl .hc[data-s="fuera de rango"] .st{color:var(--err)}.hl .hc[data-s="aprendiendo"] .st,.hl .hc[data-s="sin datos"] .st{color:var(--mute)}
+.hl svg{width:100%;height:60px}
+#hlDemo{align-items:center}#hlDemo button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .sess{list-style:none;padding:0;margin:0}.sess li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.sess li div{flex:1 1 220px;font-size:15px}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}}
 </style>
@@ -213,6 +220,38 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
       <p class="note" id="cpMsg"></p>
     </div>
     <p class="note">Sólo se aceptan pedidos de lectura (modos 01, 09, 21 y 22). Funciones: U16(A,B), S16(A,B), S8(A), U24(A,B,C), BIT(A,n). Sin fórmula, el dato se muestra en crudo. Con el puente activo, Claude puede probar pedidos y cargar estos datos por vos.</p>
+  </div>
+</dialog>
+
+<dialog id="dHealth">
+  <div class="dh"><h2>Salud del auto</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note">La app aprende cómo se comporta tu auto y te avisa cuando algo cambia de forma sostenida. Un aviso dice que algo cambió, no qué se rompió, y no predice cuándo va a fallar una pieza. Si no hay avisos, no quiere decir que el auto esté sano.</p>
+    <div class="row" id="hlDemo"><span class="note">Simulador:</span><button class="ghost" data-hldemo="real">Mi auto</button><button class="ghost" data-hldemo="sano">Auto sano</button><button class="ghost" data-hldemo="fuga">Fuga de admisión</button><button class="ghost" data-hldemo="termostato">Termostato abierto</button></div>
+    <p class="note" id="hlCar"></p>
+    <div id="hlCards" class="hl"></div>
+    <h3>Tu auto</h3>
+    <div class="form">
+      <label>Marca y modelo<input type="text" id="hlModel" autocomplete="off"></label>
+      <label>Año<input type="number" id="hlYear" min="1990" max="2030"></label>
+      <label>Kilometraje actual<input type="number" id="hlKm" min="0"></label>
+      <label class="chk"><input type="checkbox" id="hlGnc"> Usa GNC</label>
+    </div>
+    <h3>Service o reparación</h3>
+    <p class="note">Cargalo cuando le hagas algo al auto. La app guarda el caso con los viajes de antes y vuelve a aprender desde cero, porque lo normal de tu auto puede haber cambiado.</p>
+    <div class="form">
+      <label>Qué fue<select id="hlEvType"><option>Service</option><option>Reparación</option><option>Diagnóstico de taller sin reparación</option></select></label>
+      <label>Qué se hizo o qué encontraron<input type="text" id="hlEvText" autocomplete="off"></label>
+      <div class="row"><button class="pri" id="hlEvAdd">Guardar y reiniciar la referencia</button><button class="ghost" id="hlExport">Exportar casos (JSON)</button></div>
+      <p class="note" id="hlMsg"></p>
+    </div>
+    <details><summary>Qué mira y qué tan confiable es</summary>
+      <p class="note"><b>Qué mira.</b> Cuatro números por viaje: la corrección de mezcla, la temperatura a la que trabaja el motor, la presión de admisión y, si tu auto lo informa, el caudal de aire. Un viaje cuenta si dura 10 minutos o más.</p>
+      <p class="note"><b>Cómo aprende.</b> Los primeros 5 viajes ajustan cómo respira tu motor. Después necesita entre 10 y 40 viajes hasta que su referencia deja de moverse. Mientras aprende no avisa nada.</p>
+      <p class="note"><b>Estados.</b> Aprendiendo: todavía arma la referencia. Normal: dentro de lo habitual para tu auto. Cambió: se apartó de lo habitual en 3 de los últimos 5 viajes; conviene hacerlo revisar. Fuera de rango: lejos de lo que se ve en autos sanos, aunque siempre haya estado así.</p>
+      <p class="note"><b>Qué tan confiable es.</b> En pruebas con autos sin fallas dio menos de un aviso falso por auto y por año. En un motor de banco con fallas provocadas detectó pérdidas de aire grandes en la admisión y sensores de aire con errores de 10 % o más. No se probó todavía con fallas reales en autos de calle, y la anticipación no está medida.</p>
+      <p class="note"><b>Qué no cubre.</b> Catalizador, sondas de oxígeno, encendido, caja, frenos y todo lo que no pase por esos cuatro números. El testigo de motor y los códigos de falla se siguen mostrando aparte.</p>
+    </details>
   </div>
 </dialog>
 
@@ -260,6 +299,9 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 
 <script>
 /*CORE*/
+</script>
+<script>
+/*HEALTH*/
 </script>
 <script>
 /*APP*/
