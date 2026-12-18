@@ -69,10 +69,10 @@ const IA = (() => {
   // ctx: ver app.js armarContexto(). estado: rojo, amarillo, verde, gris.
   function semaforo(ctx) {
     const m = ctx.motor || {}, s = ctx.salud || {}, rojo = [], ama = [];
-    if (m.testigo) rojo.push('El testigo de motor está encendido.');
-    if ((m.guardados || []).length) rojo.push('El auto tiene ' + (m.guardados.length === 1 ? 'un código de falla guardado' : m.guardados.length + ' códigos de falla guardados') + ': ' + m.guardados.map((c) => c.codigo).join(', ') + '.');
+    if (m.testigo) rojo.push('Se prendió la luz de motor del tablero.');
+    if ((m.guardados || []).length) rojo.push('El auto guardó ' + (m.guardados.length === 1 ? 'un aviso de falla' : m.guardados.length + ' avisos de falla') + ' (' + m.guardados.map((c) => c.codigo).join(', ') + ').');
     for (const a of ctx.alarmas || []) (a.grave ? rojo : ama).push(a.texto);
-    if ((m.pendientes || []).length) ama.push('Hay ' + (m.pendientes.length === 1 ? 'una falla detectada' : m.pendientes.length + ' fallas detectadas') + ' sin confirmar: ' + m.pendientes.map((c) => c.codigo).join(', ') + '.');
+    if ((m.pendientes || []).length) ama.push('El auto avisó ' + (m.pendientes.length === 1 ? 'una falla' : m.pendientes.length + ' fallas') + ' sin confirmar (' + m.pendientes.map((c) => c.codigo).join(', ') + ').');
     for (const n of s.numeros || []) { if (n.estado === 'cambió' || n.estado === 'fuera de rango') ama.push('Salud del auto: ' + n.nombre.toLowerCase() + ' ' + n.estado + '.'); }
     for (const v of ctx.vencimientos || []) { if (v.estado === 'vencido') ama.push(v.nombre + ': ' + v.texto + '.'); }
     const sinDatos = !m.leido && !(s.viajes > 0) && !(ctx.registros > 0);
@@ -84,19 +84,48 @@ const IA = (() => {
   function fijo(ctx) {
     const sm = semaforo(ctx), m = ctx.motor || {}, s = ctx.salud || {}, p = [], hacer = [];
     if (sm.estado === 'gris') {
-      p.push('Conectá el adaptador y salí a andar: con cada viaje la app aprende cómo se comporta tu auto. También podés cargar el mantenimiento y los gastos en Registro.');
+      p.push('Anotá lo que le hacés al auto y lo que gastás: la app te avisa cuando se acerque un vencimiento. Si tenés el lector que se enchufa al auto, conectalo desde Bajo el capó y con cada viaje la app aprende cómo anda.');
     } else {
-      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un taller de confianza y mostrá los códigos (están en Bajo el capó, Códigos de falla).'); }
+      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico de confianza y mostrale los avisos de falla: están en Bajo el capó, Códigos de falla.'); }
       if (sm.amarillo.length) p.push(sm.amarillo.join(' '));
-      if (!sm.rojo.length && !sm.amarillo.length) p.push('La app no tiene avisos' + (m.leido ? ': sin códigos de falla la última vez que se conectó (' + m.leido + ')' : '') + '. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
+      if (!sm.rojo.length && !sm.amarillo.length) p.push('La app no tiene avisos' + (m.leido ? ': sin avisos de falla la última vez que se conectó al auto' : '') + '. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
       if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Un aviso de Salud dice que algo cambió, no qué se rompió. Conviene hacerlo revisar.');
-      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('Salud del auto todavía está aprendiendo (' + (s.viajes || 0) + ' viajes analizados). Mientras aprende no avisa nada.');
+      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('La app todavía está conociendo cómo anda tu auto (' + (s.viajes || 0) + ' viajes mirados). Mientras tanto no avisa cambios.');
     }
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
     if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
     for (const v of (ctx.vencimientos || []).filter((x) => x.estado === 'vencido')) hacer.push(v.tipo === 'lavado' ? 'Toca lavar el auto.' : 'Ponete al día con: ' + minus(v.nombre) + '.');
     const hip = (ctx.eventos || []).filter((e) => e.hipotesis).slice(0, 2).map((e) => e.texto);
     return { titular: TITULO[sm.estado], parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: hip, origen: 'reglas' };
+  }
+
+  // Frase de Inicio: lo más importante y qué hacer ahora (cerrar la app, registrar algo o mirar el detalle). Reglas, sin IA.
+  function enCorto(ctx) {
+    const sm = semaforo(ctx), venc = (ctx.vencimientos || []).filter((v) => v.estado === 'vencido'), n = sm.rojo.length + sm.amarillo.length;
+    const mas = n > 1 ? ' Hay ' + (n - 1) + (n === 2 ? ' aviso más' : ' avisos más') + ' en Ver más.' : '';
+    if (sm.rojo.length) return { texto: sm.rojo[0], accion: 'Llevalo a un mecánico de confianza.' + mas };
+    if (sm.amarillo.length > venc.length) return { texto: sm.amarillo[0], accion: 'Conviene hacerlo revisar.' + mas };
+    const v0 = venc.find((v) => v.tipo !== 'lavado') || venc[0]; // el lavado nunca tapa algo más importante
+    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: 'Cuando lo laves, anotalo acá.' + mas } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: 'Cuando lo hagas, registralo hablando o con una foto.' + mas };
+    if (sm.estado === 'gris') return { texto: 'Anotá lo que le hacés y lo que gastás.', accion: 'Yo te aviso cuando venza algo.' };
+    const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto')[0];
+    if (prox) return { texto: 'No tenés nada vencido.', accion: 'Lo próximo: ' + minus(prox.nombre) + ', ' + prox.texto + '.' };
+    return { texto: 'No tenés nada vencido ni avisos nuevos.', accion: 'Por ahora no hace falta que hagas nada.' };
+  }
+  // Texto de ejemplo para el modo demostración: tiene la forma de un resumen escrito por la IA, pero sale de reglas sobre los datos inventados.
+  function ejemplo(ctx) {
+    const c = enCorto(ctx), sm = semaforo(ctx), g = ctx.gastos || {}, vj = ctx.viajes_30_dias || {}, m = ctx.motor || {}, p = [], hacer = [];
+    const venc = (ctx.vencimientos || []).filter((v) => v.estado === 'vencido'), prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
+    const plata = (x) => '$ ' + String(Math.round(x || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if (sm.rojo.length) { p.push(sm.rojo.join(' ') + ' La app no sabe la causa: eso lo tiene que ver un mecánico.'); hacer.push('Llevalo a un mecánico de confianza y mostrale los avisos de falla (están en Bajo el capó).'); }
+    if (venc.length) p.push('Tenés ' + (venc.length === 1 ? 'una cosa vencida' : venc.length + ' cosas vencidas') + ': ' + venc.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
+    if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
+    if (!sm.rojo.length && !venc.length && !prox.length) p.push('No tenés nada vencido ni por vencer en estos días.');
+    if (m.leido && !sm.rojo.length) p.push('La última vez que la app se conectó al auto no había avisos de falla. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
+    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes llevás gastados ' + plata(g.mes_actual) + (g.rubros && g.rubros[0] ? '; en el año, lo que más pesa es ' + minus(g.rubros[0].rubro) : '') + '.' : '', vj.cantidad ? 'En los últimos 30 días hiciste ' + vj.cantidad + ' viajes y unos ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
+    for (const v of venc.slice().sort((a, b) => (a.tipo === 'lavado') - (b.tipo === 'lavado')).slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Cuando laves el auto, anotalo.' : 'Ocupate de: ' + minus(v.nombre) + '. Cuando lo hagas, registralo hablando o con una foto del comprobante.');
+    if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en: ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
+    return { titular: c.texto, parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: [], origen: 'ejemplo' };
   }
 
   // ---- 4. Instrucciones para Claude
@@ -145,7 +174,7 @@ const IA = (() => {
   function pedidoTexto(texto, hoy, TIPOS) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
   function pedidoFoto(b64, mime, hoy, TIPOS, pista) {
     const t = tiposLista(TIPOS);
-    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.' }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
+    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : pista === 'auto' ? 'Foto sacada por el usuario para registrar algo del auto. Si es el tablero, leé el odómetro (tipo odometro). Si es un ticket, factura o comprobante, pasalo al registro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.' }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
   }
 
   // ---- 5. Llamada. cfg: { modo: 'servidor' | 'clave' | 'no', url, codigo, clave }
@@ -195,6 +224,6 @@ const IA = (() => {
     return { ok: !motivos.length, motivos };
   }
 
-  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
+  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, enCorto, ejemplo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
 })();
 if (typeof module !== 'undefined') module.exports = IA;

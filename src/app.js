@@ -895,11 +895,12 @@ function pickCar() {
 function paintCarSel() { $('#bCarSel').textContent = 'Auto: ' + (LS.get('demoOn', false) ? 'de ejemplo' : S.car === 'simulador' ? 'simulador' : carName(S.car || LS.get('lastCar', null))); }
 function openCars(ask) {
   const cur = S.car || LS.get('lastCar', null);
-  $('#csNote').textContent = ask ? 'Este auto no informa su VIN. Elegí cuál es o creá uno nuevo: la app lo recuerda para este adaptador.'
-    : S.connected && S.vin ? 'El auto conectado se identifica solo por su VIN. Acá le podés poner un nombre.'
-    : 'Elegí de qué auto ver los datos. Si un auto informa su VIN, la app lo reconoce sola al conectar.';
-  $('#csList').innerHTML = CARS.list.length ? '<ul class="sess">' + CARS.list.map((c) => '<li><div><b>' + esc(c.name) + '</b>' + (c.key === cur ? ' · activo' : '') + '<br><span class="mute">' + esc(c.key.length === 17 ? 'VIN ' + c.key : 'sin VIN') + '</span></div>' +
-    (S.connected && S.vin && c.key !== S.vin ? '' : '<button data-cuse="' + esc(c.key) + '"' + (c.key === cur ? ' disabled' : '') + '>Usar</button>') + '<button class="ghost" data-cren="' + esc(c.key) + '">Renombrar</button></li>').join('') + '</ul>' : '<p class="mute">Todavía no hay autos.</p>';
+  $('#csNote').textContent = ask ? 'No pude reconocer qué auto es. Elegí cuál es o agregá uno nuevo: la próxima vez lo recuerdo.'
+    : S.connected && S.vin ? 'Reconocí el auto conectado. Acá le podés cambiar el nombre.'
+    : CARS.list.length ? 'Elegí con qué auto querés seguir, o agregá otro.' : 'Ponele un nombre para reconocerlo. Lo podés cambiar después.';
+  $('#csNameL').textContent = CARS.list.length ? 'Agregar otro auto: ¿cómo le decís?' : '¿Cómo le decís a tu auto?'; $('#csErr').textContent = '';
+  $('#csList').innerHTML = CARS.list.length ? '<ul class="sess">' + CARS.list.map((c) => '<li><div><b>' + esc(c.name) + '</b>' + (c.key === cur ? '<br><span class="mute">Es el que estás usando</span>' : '') + (c.key.length === 17 && UI.view === 'capo' ? '<br><span class="mute">VIN ' + esc(c.key) + '</span>' : '') + '</div>' +
+    (S.connected && S.vin && c.key !== S.vin ? '' : '<button data-cuse="' + esc(c.key) + '"' + (c.key === cur ? ' disabled' : '') + '>Elegir</button>') + '<button class="ghost" data-cren="' + esc(c.key) + '">Cambiar nombre</button></li>').join('') + '</ul>' : '<p class="mute">Todavía no hay autos.</p>';
   $('#csNew').hidden = !!(S.connected && S.vin);
   $('#csName').value = '';
   if (!$('#dCars').open) $('#dCars').showModal();
@@ -911,7 +912,7 @@ $('#csList').addEventListener('click', (ev) => {
   if (r) { const c = CARS.list.find((x) => x.key === r.dataset.cren); const n = c && prompt('Nombre del auto', c.name); if (n && n.trim()) { c.name = n.trim(); saveCars(); paintCarSel(); openCars(false); } }
 });
 $('#csAdd').onclick = () => {
-  const n = $('#csName').value.trim(); if (!n) return;
+  const n = $('#csName').value.trim(); if (!n) { $('#csErr').textContent = 'Escribí un nombre para el auto, el que quieras.'; $('#csName').focus(); return; }
   const key = 'auto:' + n.toLowerCase().replace(/[^a-z0-9áéíóúñü]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36);
   addCar(key, n); migrateSinVin(key); setCar(key); $('#dCars').close();
 };

@@ -5,12 +5,13 @@ const ICON = {
   salud: '<path d="M3 12h4l2-5 4 10 2-5h6"/>', bat: '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M7 8V5.5h3V8M14 8V5.5h3V8M6.5 13.5h3M15 13.5h3M16.5 12v3"/>',
   llave: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3 2.5-2.5z"/>', plata: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.6.8-2.6 2 0 2.8 5.3 1.2 5.3 4 0 1.200-1.2 2-2.700 2-1.200 0-2.200-.5-2.700-1.400M12 6.300v1.800M12 16.100v1.800"/>',
   ruta: '<path d="M8 20 10 4M16 20 14 4M12 6v2M12 11v2M12 16v2"/>', mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
-  cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
+  cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', nafta: '<path d="M5 20V5.500A1.500 1.500 0 0 1 6.500 4h6A1.500 1.500 0 0 1 14 5.500V20M3.500 20h12M7.500 7.500h4v3.500h-4z"/><path d="M14 12h1.500a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9.500L17.500 7"/>', gota: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/>', escudo: '<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.600 7 9 4.100-1.400 7-4.700 7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>', lavado: '<path d="M4 15.500 5.500 11h13l1.500 4.500V19H4zM7 19v1.500M17 19v1.500M7.500 15.500h.2M16.300 15.500h.2"/><path d="M8 4v2.500M12 3v3.500M16 4v2.500"/>', papel: '<rect x="5" y="4.500" width="14" height="16" rx="2"/><path d="M9 3.500h6v3H9zM8.800 13l2.200 2.200 4.200-4.400"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
 };
 const ic = (k) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>';
 const pesos = (n) => '$ ' + REG.miles(n || 0);
 const hoyIso = () => REG.iso(Date.now());
 const hace = (t) => { if (!t) return ''; const d = Math.floor((Date.now() - t) / 86400000), h = Math.floor((Date.now() - t) / 3600000); return h < 1 ? 'recién' : h < 24 && new Date(t).getDate() === new Date().getDate() ? 'hoy' : d <= 1 ? 'ayer' : 'hace ' + d + ' días'; };
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const fechaAr = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '');
 
 // Auto que se está mirando: el conectado, o el último elegido
@@ -20,6 +21,19 @@ const carLS = (p, d) => { const c = curCar(); return c ? LS.get(p + ':' + c, d) 
 const carSet = (p, v) => { const c = curCar(); if (c) LS.set(p + ':' + c, v); };
 const recsOf = () => carLS('reg', []);
 const regCfg = () => carLS('regcfg', {});
+
+// ---- Aviso breve abajo, con Deshacer: confirma cada cosa que se guarda o se borra
+const TOAST = { timer: 0, gone: null };
+function toastOff(run) { clearTimeout(TOAST.timer); const g = TOAST.gone; TOAST.gone = null; try { $('#toast').hidePopover(); } catch (e) {} if (run && g) g(); }
+function toast(msg, undo, gone) {
+  toastOff(true);
+  $('#toastTxt').textContent = msg; $('#toastUndo').hidden = !undo; TOAST.gone = gone || null;
+  $('#toastUndo').onclick = () => { toastOff(false); undo(); UI.regSig = ''; UI.sig = ''; homeTick(); };
+  try { $('#toast').showPopover(); } catch (e) {} TOAST.timer = setTimeout(() => toastOff(true), undo ? 8000 : 5000);
+}
+// Letra más grande: agranda todo lo que no es Bajo el capó
+function paintBig() { document.body.classList.toggle('big', !!LS.get('letraGrande', false)); }
+paintBig();
 
 // ---- Pestañas
 const UI = { view: 'home', sig: '', regSig: '' };
@@ -119,37 +133,40 @@ function paintHome(force) {
   const cache = car ? LS.get('resumen:' + car, null) : null, useIA = !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
   const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, IA.lista(AI.cfg), S.connected]);
   if (!force && sig === UI.sig) return; UI.sig = sig;
-  const txt = useIA ? cache.res : IA.fijo(ctx);
+  // En modo demostración sin IA se muestra un texto de ejemplo con el aspecto del de la IA, armado con los datos inventados
+  const ej = !useIA && car === 'demo', txt = useIA ? cache.res : ej ? IA.ejemplo(ctx) : IA.fijo(ctx), corto = IA.enCorto(ctx);
   $('#hmSem').dataset.e = sm.estado;
   $('#hmLuz').innerHTML = ic(sm.estado === 'verde' ? 'ok' : sm.estado === 'gris' ? 'q' : 'warn');
   $('#hmTit').textContent = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' }[sm.estado];
   // Una sola frase: lo más importante. El resto está en "Ver más".
   const av = sm.rojo.concat(sm.amarillo);
-  $('#hmLead').textContent = !car ? 'Elegí o creá tu auto para empezar.' : av.length ? av[0] + (av.length > 1 ? ' Y ' + (av.length - 1) + (av.length === 2 ? ' aviso más.' : ' avisos más.') : '') : sm.estado === 'gris' ? 'Conectá el adaptador y salí a andar.' : 'No quiere decir que esté sano: sólo que nada cambió.';
-  $('#hmFoot').innerHTML = (car === 'demo' ? '<button data-q="cfg">Auto de ejemplo, datos inventados</button> · ' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button> · ' : '') + '<button data-q="cfg">Ajustes</button>';
+  $('#hmLead').textContent = !car ? 'Para empezar, decime cómo le decís a tu auto.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion;
+  const big = !!LS.get('letraGrande', false);
+  $('#hmFoot').innerHTML = (car === 'demo' ? '<button data-q="cfg">Auto de ejemplo, datos inventados</button>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>';
   const voto = cache && useIA ? cache.voto : 0;
-  $('#hmTxt').innerHTML = (useIA ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
+  $('#hmTxt').innerHTML = (useIA || ej ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
     (txt.que_hacer && txt.que_hacer.length ? '<ul>' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
-    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : '') + '</span>' +
-    (AI.busy ? '' : '<button data-hm="ia">' + (IA.lista(AI.cfg) ? (useIA ? 'Volver a escribir' : 'Explicámelo con IA') : 'Configurar IA') + '</button>') +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
+    (AI.busy || !IA.lista(AI.cfg) ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
     (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
   // Tarjetas
   const m = ctx.motor, nCod = m.guardados.length + m.pendientes.length, s = ctx.salud.numeros, mal = s.filter((n) => n.estado === 'cambió' || n.estado === 'fuera de rango'), apr = s.every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos');
   const v0 = ctx.vencimientos.find((v) => v.estado !== 'sin registro') || ctx.vencimientos[0], g = REG.gastos(recsOf(), ctx.hoy, 6), bat = ctx.bateria;
   const dias = Array(30).fill(0); for (const x of carLS('viajes', [])) { const d = 29 - Math.floor((Date.now() - x.t) / 86400000); if (d >= 0 && d < 30) dias[d] += x.km; }
-  const card = (k, s2, icon, hd, b, small, extra) => '<button class="card" data-card="' + k + '" data-s="' + s2 + '"><span class="hd">' + ic(icon) + esc(hd) + '</span><b>' + esc(b) + '</b><small>' + esc(small) + '</small>' + (extra || '') + '</button>';
+  // Sólo se pueden tocar las tarjetas que llevan a algo que el usuario común entiende (Registro). Las demás informan.
+  const card = (k, s2, icon, hd, b, small, extra) => { const tag = k === 'venc' || k === 'gastos' ? 'button' : 'div'; return '<' + tag + ' class="card" data-card="' + k + '" data-s="' + s2 + '"><span class="hd">' + ic(icon) + esc(hd) + '</span><b>' + esc(b) + '</b><small>' + esc(small) + '</small>' + (extra || '') + '</' + tag + '>'; };
   $('#hmCards').innerHTML =
-    card('motor', !m.leido ? '' : m.testigo || m.guardados.length ? 'err' : m.pendientes.length ? 'warn' : 'ok', 'motor', 'Motor', !m.leido ? 'Sin leer' : nCod ? nCod + (nCod === 1 ? ' código' : ' códigos') : 'Sin códigos', !m.leido ? 'Conectá el adaptador para leer el testigo y los códigos.' : (m.testigo ? 'Testigo encendido. ' : '') + 'Leído ' + hace(carLS('motor', {}).t) + '.') +
-    card('salud', mal.length ? 'warn' : apr ? '' : 'ok', 'salud', 'Salud del auto', mal.length ? mal.length + (mal.length === 1 ? ' aviso' : ' avisos') : apr ? 'Aprendiendo' : 'Sin cambios', mal.length ? mal.map((n) => n.nombre).join(', ') + '.' : ctx.salud.viajes + ' viajes analizados. Avisa cambios, no predice fallas.') +
-    card('bat', bat && bat.volt < 11.8 ? 'warn' : bat ? 'ok' : '', 'bat', 'Batería', bat ? String(bat.volt).replace('.', ',') + ' V' : 'Sin dato', bat ? (bat.con_motor_en_marcha ? 'Con el motor en marcha, ' : 'Con el motor parado, ') + hace(carLS('bat', {}).t) + '.' : 'Se lee al conectar el adaptador.') +
-    card('venc', !v0 ? '' : v0.estado === 'vencido' ? 'err' : v0.estado === 'pronto' ? 'warn' : v0.estado === 'ok' ? 'ok' : '', 'llave', 'Próximo vencimiento', v0 ? v0.nombre : 'Nada cargado', v0 ? v0.texto.charAt(0).toUpperCase() + v0.texto.slice(1) + (v0.texto.endsWith('.') ? '' : '.') : 'Cargá el aceite, la VTV o el seguro y la app te avisa.') +
+    card('motor', !m.leido ? '' : m.testigo || m.guardados.length ? 'err' : m.pendientes.length ? 'warn' : 'ok', 'motor', 'Motor', !m.leido ? 'Sin mirar' : nCod ? nCod + (nCod === 1 ? ' aviso de falla' : ' avisos de falla') : 'Sin avisos de falla', !m.leido ? 'Se mira con el lector que se enchufa al auto.' : (m.testigo ? 'Luz de motor prendida. ' : '') + 'Mirado ' + hace(carLS('motor', {}).t) + '.') +
+    card('salud', mal.length ? 'warn' : apr ? '' : 'ok', 'salud', 'Salud del auto', mal.length ? mal.length + (mal.length === 1 ? ' aviso' : ' avisos') : apr ? 'Aprendiendo' : 'Sin cambios', mal.length ? mal.map((n) => n.nombre).join(', ') + '.' : apr ? 'La app todavía está conociendo tu auto.' : ctx.salud.viajes + ' viajes mirados. Avisa cambios, no predice fallas.') +
+    card('bat', bat && bat.volt < 11.8 ? 'warn' : bat ? 'ok' : '', 'bat', 'Batería', bat ? String(bat.volt).replace('.', ',') + ' V' : 'Sin dato', bat ? (bat.con_motor_en_marcha ? 'Con el motor en marcha, ' : 'Con el motor parado, ') + hace(carLS('bat', {}).t) + '.' : 'Se mira con el lector que se enchufa al auto.') +
+    card('venc', !v0 ? '' : v0.estado === 'vencido' ? 'err' : v0.estado === 'pronto' ? 'warn' : v0.estado === 'ok' ? 'ok' : '', 'llave', 'Lo próximo que vence', v0 ? v0.nombre : 'Nada anotado', v0 ? cap(v0.texto) + (v0.texto.endsWith('.') ? '' : '.') : 'Anotá el aceite, la VTV o el seguro y la app te avisa.') +
     card('gastos', '', 'plata', 'Gastos de este mes', pesos(g.mesActual), 'Últimos 6 meses: ' + pesos(g.total) + '.', bars(g.porMes.map((x) => x.total), 5)) +
-    card('viajes', '', 'ruta', 'Viajes, 30 días', ctx.viajes_30_dias.cantidad + (ctx.viajes_30_dias.cantidad === 1 ? ' viaje' : ' viajes'), ctx.viajes_30_dias.km + ' km con la app conectada.', bars(dias, -1));
-  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Elegir o crear mi auto</button>' : '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
+    card('viajes', '', 'ruta', 'Viajes del último mes', ctx.viajes_30_dias.cantidad + (ctx.viajes_30_dias.cantidad === 1 ? ' viaje' : ' viajes'), ctx.viajes_30_dias.km + ' km medidos por la app.', bars(dias, -1));
+  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Empezar</button>' : '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
 }
-const quickHtml = () => '<button class="pri" data-q="voz">' + ic('mic') + 'Contar algo</button><button data-q="ticket">' + ic('cam') + 'Foto de un ticket</button><button data-q="tablero">' + ic('tablero') + 'Foto del tablero</button><button data-q="mano">' + ic('mas') + 'Cargar a mano</button>';
+const quickHtml = () => '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
 $('#hmTxt').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-hm]'); if (!b) return;
   if (b.dataset.hm === 'ia') { genResumen(true); return; }
@@ -161,38 +178,39 @@ $('#hmTxt').addEventListener('click', (ev) => {
 $('#hmCards').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-card]'); if (!b) return;
   const k = b.dataset.card;
-  if (k === 'salud') openHealth(); else if (k === 'venc' || k === 'gastos') setView('reg'); else { setView('capo'); if (k === 'motor' && S.connected) showCodes(); }
+  if (k === 'venc' || k === 'gastos') setView('reg');
 });
 function quick(ev) {
   const b = ev.target.closest('[data-q]'); if (!b) return;
   const q = b.dataset.q;
   if (q === 'auto') return openCars(false);
   if (q === 'cfg') return openCfg();
+  if (q === 'letra') { LS.set('letraGrande', !LS.get('letraGrande', false)); paintBig(); UI.sig = ''; paintHome(true); return; }
   if (!curCar()) return openCars(false);
   if (q === 'voz') openVoz(); else if (q === 'mano') openRec(null); else pedirFoto(q);
 }
 $('#hmSem').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; }); // tocar el semáforo abre el detalle
-$('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick); $('#hmFoot').addEventListener('click', quick);
+$('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick); $('#hmFoot').addEventListener('click', quick); $('#hmFoot2').addEventListener('click', quick);
 
 // ---- Registro
 function paintReg(force) {
   const car = curCar(), recs = recsOf(), hoy = hoyIso(), k = kmNow(), fil = $('#rgFil').value;
   const sig = JSON.stringify([car, recs, regCfg(), hoy, k, fil]);
   if (!force && sig === UI.regSig) return; UI.regSig = sig;
-  $('#rgCar').textContent = !car ? 'Elegí o creá tu auto para empezar a registrar.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (car === 'demo' ? ' (modo demostración: todo lo que ves acá es inventado)' : '') + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' + (k.estimado ? ' (última lectura ' + REG.miles(k.base) + ' km más ' + REG.miles(k.sumado) + ' km de viajes con la app conectada: puede ser más)' : '') : ' · no sé el kilometraje: cargalo a mano o con una foto del tablero');
-  $('#rgQuick').innerHTML = car ? quickHtml() : '<button class="pri" data-q="auto">Elegir o crear mi auto</button>';
-  const due = REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null);
-  $('#rgDue').innerHTML = due.length ? due.map((d) => '<li data-e="' + d.estado + '"><span class="dot"></span><div><b>' + esc(d.nombre) + '</b><br><span class="mute">' + esc(d.texto.charAt(0).toUpperCase() + d.texto.slice(1)) + (d.ultimo ? ' · última vez ' + fechaAr(d.ultimo) : '') + '</span></div><button data-done="' + d.tipo + '">Lo hice</button></li>').join('') : '<li><div class="mute">Todavía no hay vencimientos. Cargá una entrada (aceite, VTV, seguro) y la app te avisa cuando se acerque la próxima.</div></li>';
+  $('#rgCar').textContent = !car ? 'Para empezar, decime cómo le decís a tu auto.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (car === 'demo' ? ' (modo demostración: todo lo que ves acá es inventado)' : '') + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' : '');
+  $('#rgQuick').innerHTML = car ? quickHtml() : '<button class="pri" data-q="auto">Empezar</button>';
+  const due = REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null).filter((d) => d.estado !== 'sin registro'), EST = { vencido: 'Vencido', pronto: 'Falta poco', ok: 'Al día' };
+  $('#rgDue').innerHTML = due.length ? due.map((d) => '<li data-e="' + d.estado + '"><div><b>' + esc(d.nombre) + '</b><br><span class="est">' + EST[d.estado] + '</span> <span class="mute">· ' + esc(d.texto) + '</span></div><button data-done="' + d.tipo + '">Ya lo hice</button></li>').join('') : '<li><div class="mute">Todavía no hay nada que venza. Cuando anotes el aceite, la VTV o el seguro, la app te avisa cuando se acerque la próxima vez.</div></li>';
   const g = REG.gastos(recs, hoy, 12);
-  $('#rgTot').innerHTML = '<div><b>' + pesos(g.mesActual) + '</b><span>este mes</span></div><div><b>' + pesos(g.total) + '</b><span>últimos 12 meses</span></div>' + (g.litros ? '<div><b>' + REG.miles(g.litros) + ' l</b><span>de combustible</span></div>' : '');
+  $('#rgTot').innerHTML = '<div><b>' + pesos(g.mesActual) + '</b><span>este mes</span></div><div><b>' + pesos(g.total) + '</b><span>últimos 12 meses</span></div>' + (g.litros ? '<div><b>' + REG.miles(g.litros) + ' litros</b><span>de combustible</span></div>' : '');
   const mx = Math.max(1, ...g.porMes.map((x) => x.total)), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  $('#rgChart').innerHTML = g.total ? '<svg class="chart" viewBox="0 0 360 150" role="img" aria-label="Gastos por mes, últimos 12 meses">' + g.porMes.map((x, i) => { const h = (x.total / mx) * 110; return '<rect x="' + (i * 30 + 4) + '" y="' + (122 - h).toFixed(1) + '" width="22" height="' + Math.max(1, h).toFixed(1) + '" rx="3" fill="' + (i === 11 ? 'var(--acc)' : '#3a4651') + '"><title>' + x.mes + ': ' + pesos(x.total) + '</title></rect><text x="' + (i * 30 + 15) + '" y="140" text-anchor="middle" font-size="10" fill="#8e9aa6">' + MES[+x.mes.slice(5) - 1] + '</text>'; }).join('') + '</svg>' : '<p class="mute">Todavía no hay gastos cargados.</p>';
+  $('#rgChart').innerHTML = g.total ? '<svg class="chart" viewBox="0 0 360 150" role="img" aria-label="Gastos por mes, últimos 12 meses">' + g.porMes.map((x, i) => { const h = (x.total / mx) * 110; return '<rect x="' + (i * 30 + 4) + '" y="' + (122 - h).toFixed(1) + '" width="22" height="' + Math.max(1, h).toFixed(1) + '" rx="3" fill="' + (i === 11 ? 'var(--acc)' : '#7a8794') + '"><title>' + x.mes + ': ' + pesos(x.total) + '</title></rect><text x="' + (i * 30 + 15) + '" y="140" text-anchor="middle" font-size="13" fill="#aab5bf">' + MES[+x.mes.slice(5) - 1] + '</text>'; }).join('') + '</svg>' : '<p class="mute">Todavía no anotaste ningún gasto.</p>';
   $('#rgRub').innerHTML = g.rubros.map((r) => '<div class="rub"><span>' + esc(r.nombre) + '</span><i style="width:' + ((r.total / g.rubros[0].total) * 100).toFixed(1) + '%"></i><b>' + pesos(r.total) + '</b></div>').join('');
   const list = recs.filter((r) => !fil || (REG.TIPOS[r.tipo] || {}).grupo === fil).sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
-  $('#rgList').innerHTML = list.length ? '<ul class="sess">' + list.map((r) => '<li><div><b>' + esc((REG.TIPOS[r.tipo] || {}).n || r.tipo) + '</b> · ' + fechaAr(r.fecha) + (r.costo ? ' · ' + pesos(r.costo) : '') + '<br><span class="mute">' + esc([r.km != null ? REG.miles(r.km) + ' km' : '', r.litros ? String(r.litros).replace('.', ',') + ' l' : '', r.lugar, r.nota, r.foto ? 'con foto' : ''].filter(Boolean).join(' · ')) + '</span></div><button class="ghost" data-edit="' + esc(r.id) + '">Ver</button></li>').join('') + '</ul>' : '<p class="mute">Sin entradas.</p>';
+  $('#rgList').innerHTML = list.length ? '<ul class="sess">' + list.map((r) => '<li><div><b>' + esc((REG.TIPOS[r.tipo] || {}).n || r.tipo) + '</b> · ' + fechaAr(r.fecha) + (r.costo ? ' · ' + pesos(r.costo) : '') + '<br><span class="mute">' + esc([r.km != null ? REG.miles(r.km) + ' km' : '', r.litros ? String(r.litros).replace('.', ',') + ' l' : '', r.lugar, r.nota, r.foto ? 'con foto' : ''].filter(Boolean).join(' · ')) + '</span></div><button class="ghost" data-edit="' + esc(r.id) + '">Corregir</button></li>').join('') + '</ul>' : '<p class="mute">' + (recs.length ? 'No hay nada de ese tipo.' : 'Todavía no anotaste nada. Tocá «Registrar algo».') + '</p>';
 }
 $('#rgFil').onchange = () => paintReg(true);
-$('#rgDue').addEventListener('click', (ev) => { const b = ev.target.closest('[data-done]'); if (b) openRec({ tipo: b.dataset.done, fecha: hoyIso(), km: (kmNow() || {}).km }); });
+$('#rgDue').addEventListener('click', (ev) => { const b = ev.target.closest('[data-done]'); if (b) openRec({ tipo: b.dataset.done, fecha: hoyIso() }, { fijo: true }); });
 $('#rgList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-edit]'); if (b) openRec(recsOf().find((r) => r.id === b.dataset.edit), { edit: true }); });
 $('#rgCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + REG.toCSV(recsOf())], { type: 'text/csv' })); a.download = 'registro-' + (curCar() || 'auto') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
 
@@ -213,22 +231,28 @@ const aB64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); 
 const RC = { cola: [], i: 0, edit: null, foto: null, origen: 'manual' };
 $('#recTipo').innerHTML = ['mant', 'tramite', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
 function recTipoChange() {
-  const t = $('#recTipo').value, iv = REG.intervalo(t, regCfg());
-  $('#recLitL').hidden = t !== 'combustible'; $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje';
-  $('#recRstL').hidden = !!RC.edit || !REG.REINICIA.has(t); $('#recRst').checked = REG.REINICIA.has(t);
-  $('#recPNote').textContent = $('#recProx').hidden ? '' : iv.km || iv.dias ? 'Si lo dejás vacío, la app avisa ' + [iv.km ? 'a los ' + REG.miles(iv.km) + ' km' : '', iv.dias ? (iv.dias % 365 === 0 ? 'en ' + iv.dias / 365 + (iv.dias === 365 ? ' año' : ' años') : 'a los ' + iv.dias + ' días') : ''].filter(Boolean).join(' o ') + ' (valor típico, se ajusta en "Cada cuánto avisar").' : 'Si querés un aviso, poné cuándo toca la próxima.';
+  const t = $('#recTipo').value, iv = REG.intervalo(t, regCfg()), ia = RC.origen !== 'manual' && !RC.edit;
+  if (!ia) $('#recTit').textContent = (RC.edit ? 'Corregir: ' : 'Registrar: ') + REG.TIPOS[t].n.toLowerCase().replace(/^vtv/, 'VTV');
+  $('#recLitL').hidden = t !== 'combustible'; $('#recCostoL').hidden = t === 'odometro'; $('#recKmOpc').hidden = t === 'odometro';
+  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje';
+  $('#recRstL').hidden = !!RC.edit || !REG.REINICIA.has(t); $('#recRst').checked = REG.REINICIA.has(t); if (!$('#recRstL').hidden) $('#recMas').open = true;
+  $('#recPNote').textContent = $('#recProx').hidden ? '' : iv.km || iv.dias ? 'Si lo dejás vacío, la app te avisa ' + [iv.km ? 'a los ' + REG.miles(iv.km) + ' km' : '', iv.dias ? (iv.dias % 365 === 0 ? 'en ' + iv.dias / 365 + (iv.dias === 365 ? ' año' : ' años') : 'a los ' + iv.dias + ' días') : ''].filter(Boolean).join(' o ') + '. Es un valor típico: se cambia en Registro, Más opciones.' : 'Si querés que te avise, poné cuándo toca la próxima.';
 }
 $('#recTipo').onchange = recTipoChange;
-// item: entrada (o borrador). opt: { edit, dudas, cola, foto, origen, comentario }
+// Muestra cómo se va a guardar el monto ("58 mil" pasa a $ 58.000)
+const costoVer = () => { const v = $('#recCosto').value.trim(), n = REG.num(v); $('#recCostoV').textContent = v && n != null && n >= 0 ? 'Se guarda como ' + pesos(n) + '.' : ''; };
+$('#recCosto').addEventListener('input', costoVer);
+// item: entrada (o borrador). opt: { edit, dudas, cola, foto, origen, comentario, fijo }. fijo: el tipo ya se eligió con un botón, no hace falta la lista
 function openRec(item, opt = {}) {
   if (!curCar()) return openCars(false);
-  RC.cola = opt.cola || [item || { tipo: 'aceite', fecha: hoyIso() }]; RC.i = 0; RC.edit = opt.edit ? item : null; RC.foto = opt.foto || null; RC.origen = opt.origen || 'manual'; RC.comentario = opt.comentario || '';
+  RC.cola = opt.cola || [item || { tipo: 'otro', fecha: hoyIso() }]; RC.fijo = !!opt.fijo; RC.i = 0; RC.edit = opt.edit ? item : null; RC.foto = opt.foto || null; RC.origen = opt.origen || 'manual'; RC.comentario = opt.comentario || '';
   showRec(); if (!$('#dRec').open) $('#dRec').showModal();
 }
 async function showRec() {
   const r = RC.cola[RC.i], ia = RC.origen !== 'manual' && !RC.edit;
   const n = REG.normalizar(Object.assign({}, r, { proxKm: r.proxKm, proxFecha: r.proxFecha }), hoyIso(), {}); // sin intervalos: no inventar vencimientos en el formulario
-  $('#recTit').textContent = RC.edit ? 'Entrada' : ia ? 'Esto entendí' + (RC.cola.length > 1 ? ' (' + (RC.i + 1) + ' de ' + RC.cola.length + ')' : '') : 'Nueva entrada';
+  if (ia) $('#recTit').textContent = 'Esto entendí' + (RC.cola.length > 1 ? ' (' + (RC.i + 1) + ' de ' + RC.cola.length + ')' : '');
+  $('#recTipoL').hidden = RC.fijo;
   $('#recIntro').textContent = ia ? 'Revisalo y corregí lo que haga falta antes de guardar. La lectura automática puede equivocarse.' : '';
   const dud = n.dudas.concat(RC.comentario ? [RC.comentario] : []);
   $('#recDud').hidden = !(ia && dud.length); $('#recDud').innerHTML = 'Para revisar:<ul>' + dud.map((d) => '<li>' + esc(d) + '</li>').join('') + '</ul>';
@@ -236,7 +260,8 @@ async function showRec() {
   $('#recKm').value = n.rec.km != null ? n.rec.km : ''; $('#recCosto').value = n.rec.costo != null ? String(n.rec.costo).replace('.', ',') : ''; $('#recLitros').value = n.rec.litros != null ? String(n.rec.litros).replace('.', ',') : '';
   $('#recLugar').value = n.rec.lugar; $('#recNota').value = n.rec.nota;
   $('#recPKm').value = r.proxKm != null && !r.proxAuto ? r.proxKm : ''; $('#recPFecha').value = r.proxFecha && !r.proxAuto ? r.proxFecha : '';
-  $('#recErr').textContent = ''; $('#recDel').hidden = !RC.edit; $('#recSkip').hidden = !(ia && RC.cola.length > 1);
+  $('#recErr').textContent = ''; $$('#dRec .bad').forEach((e) => e.classList.remove('bad')); $('#recDel').hidden = !RC.edit;
+  $('#recMas').open = !!(RC.edit || ia || n.rec.lugar || n.rec.nota || $('#recPKm').value || $('#recPFecha').value); costoVer(); $('#recSkip').hidden = !(ia && RC.cola.length > 1);
   recTipoChange();
   const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
   $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
@@ -248,54 +273,72 @@ $('#recSave').onclick = async () => {
   const raw = { id: RC.edit ? RC.edit.id : undefined, tipo: t, fecha: $('#recFecha').value, km: $('#recKm').value, costo: $('#recCosto').value, litros: t === 'combustible' ? $('#recLitros').value : null, lugar: $('#recLugar').value, nota: $('#recNota').value,
     proxKm: $('#recProx').hidden ? null : $('#recPKm').value, proxFecha: $('#recProx').hidden ? null : $('#recPFecha').value, origen: RC.edit ? RC.edit.origen : RC.origen, foto: RC.edit ? RC.edit.foto : null };
   const n = REG.normalizar(raw, hoyIso(), regCfg());
-  if (!$('#recFecha').value) n.errores.push('Falta la fecha.');
-  if (n.errores.length) { $('#recErr').textContent = n.errores.join(' '); return; }
+  if (!$('#recFecha').value) n.errores.push('Falta el día. Tocá «Cuándo» y elegilo.');
+  $$('#dRec .bad').forEach((e) => e.classList.remove('bad'));
+  if (n.errores.length) { // el error se ve en color, al lado de Guardar, y marca el campo
+    $('#recErr').textContent = n.errores.join(' ');
+    const f = /día|fecha/i.test(n.errores[0]) ? '#recFecha' : /kil/i.test(n.errores[0]) ? '#recKm' : /pag|monto/i.test(n.errores[0]) ? '#recCosto' : null;
+    if (f) { $(f).classList.add('bad'); $(f).focus(); }
+    return;
+  }
   if (RC.foto && !RC.edit) { try { const id = 'f' + n.rec.id; await fotoPut(id, RC.foto); n.rec.foto = id; } catch (e) {} }
-  const recs = recsOf().filter((x) => x.id !== n.rec.id); recs.push(n.rec); carSet('reg', recs);
+  const antes = recsOf(), recs = antes.filter((x) => x.id !== n.rec.id); recs.push(n.rec); carSet('reg', recs);
+  const fotoNueva = RC.foto && !RC.edit ? n.rec.foto : null;
   if (!RC.edit && REG.REINICIA.has(t) && $('#recRst').checked && car !== 'simulador') {
     const st = hlLoad(car); SALUD.addEvent(st, { t: Date.parse(n.rec.fecha + 'T12:00:00'), tipo: REG.TIPOS[t].n, texto: n.rec.nota, km: n.rec.km, codigos: (carLS('motor', {}).guardados || []).map((c) => c.codigo) }); LS.set(hlKey(car), st); HL.eval = null;
   }
-  $('#rgMsg').textContent = 'Guardado: ' + REG.TIPOS[t].n.toLowerCase() + ' del ' + fechaAr(n.rec.fecha) + '.';
+  $('#rgMsg').textContent = '';
+  toast((RC.edit ? 'Corregido: ' : 'Listo, quedó anotado: ') + REG.TIPOS[t].n + (n.rec.costo ? ', ' + pesos(n.rec.costo) : n.rec.km != null && t === 'odometro' ? ', ' + REG.miles(n.rec.km) + ' km' : '') + '.', () => { carSet('reg', antes); if (fotoNueva) fotoDel(fotoNueva); });
   nextRec();
 };
-$('#recDel').onclick = () => {
-  const b = $('#recDel'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tocá de nuevo para borrar'; return; }
-  b.dataset.sure = ''; b.textContent = 'Borrar';
-  if (RC.edit.foto) fotoDel(RC.edit.foto);
-  carSet('reg', recsOf().filter((x) => x.id !== RC.edit.id)); $('#dRec').close(); UI.regSig = ''; UI.sig = ''; homeTick();
+$('#recDel').onclick = () => { // se borra al toque y se puede deshacer; la foto recién se borra cuando ya no hay vuelta atrás
+  const antes = recsOf(), r = RC.edit;
+  carSet('reg', antes.filter((x) => x.id !== r.id)); $('#dRec').close(); UI.regSig = ''; UI.sig = ''; homeTick();
+  toast('Borrado: ' + ((REG.TIPOS[r.tipo] || {}).n || r.tipo) + ' del ' + fechaAr(r.fecha) + '.', () => carSet('reg', antes), () => { if (r.foto) fotoDel(r.foto); });
 };
-$('#dRec').addEventListener('close', () => { $('#recDel').dataset.sure = ''; $('#recDel').textContent = 'Borrar'; });
 
 // Voz y texto. El dictado lo hace Chrome (Web Speech); Claude convierte el texto en entradas.
+// "Registrar algo": dos opciones, hablar o sacar una foto. Sin internet o sin IA quedan los botones por tipo, que no dependen de nada.
+const ATAJOS = [['combustible', 'nafta', 'Nafta o gasoil'], ['seguro', 'escudo', 'Seguro'], ['lavado', 'lavado', 'Lavado'], ['aceite', 'gota', 'Cambio de aceite'], ['vtv', 'papel', 'VTV'], ['', 'mas', 'Otra cosa']];
+$('#vozTipos').innerHTML = ATAJOS.map((a) => '<button data-t="' + a[0] + '">' + ic(a[1]) + '<span>' + a[2] + '</span></button>').join('');
+$('#vozTipos').addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (!b) return; $('#dVoz').close(); if (b.dataset.t) openRec({ tipo: b.dataset.t, fecha: hoyIso() }, { fijo: true }); else openRec(null); });
 const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec0 = null, vozBase = '';
-function openVoz() { $('#vozTxt').value = ''; $('#vozMsg').textContent = SRx ? '' : 'Este navegador no tiene dictado: escribilo.'; $('#micBtn').hidden = !SRx; $('#dVoz').showModal(); }
+function vozPaso(escribiendo) { $('#vozDos').hidden = escribiendo; $('#vozEsc').hidden = !escribiendo; }
+function openVoz() {
+  const ia = IA.lista(AI.cfg) && navigator.onLine;
+  $('#vozIA').hidden = !ia; $('#vozMano').open = !ia; $('#vozAsk').textContent = ia ? 'Prefiero anotarlo yo' : '¿Qué querés anotar?';
+  $('#vozTxt').value = ''; $('#vozMsg').textContent = ''; vozPaso(false); $('#dVoz').showModal();
+}
 function micStop() { if (rec0) { try { rec0.stop(); } catch (e) {} } }
-$('#micBtn').onclick = () => {
-  if (rec0) return micStop();
+// Hablar: empieza a escuchar al toque y muestra lo que va entendiendo. Si el teléfono no puede, queda el cuadro para escribirlo.
+function hablar() {
+  vozPaso(true); $('#vozMsg').textContent = '';
+  const sinMic = (m) => { rec0 = null; $('#vozEscT').textContent = 'Escribilo acá'; $('#vozMsg').textContent = m; $('#vozTxt').focus(); };
+  if (!SRx) return sinMic('');
   try {
     rec0 = new SRx(); rec0.lang = 'es-AR'; rec0.interimResults = true; rec0.continuous = true; vozBase = $('#vozTxt').value ? $('#vozTxt').value + ' ' : '';
     rec0.onresult = (e) => { let s = ''; for (const r of e.results) s += r[0].transcript; $('#vozTxt').value = vozBase + s; };
-    rec0.onerror = (e) => { $('#vozMsg').textContent = e.error === 'not-allowed' ? 'Falta el permiso del micrófono.' : e.error === 'network' ? 'El dictado necesita conexión.' : 'No pude escuchar (' + e.error + ').'; };
-    rec0.onend = () => { rec0 = null; $('#micBtn').setAttribute('aria-pressed', 'false'); $('#micBtn').textContent = 'Hablar'; };
-    rec0.start(); $('#micBtn').setAttribute('aria-pressed', 'true'); $('#micBtn').textContent = 'Escuchando… tocá para cortar'; $('#vozMsg').textContent = '';
-  } catch (e) { rec0 = null; $('#vozMsg').textContent = 'No pude usar el micrófono: ' + e.message; }
-};
+    rec0.onerror = (e) => sinMic(e.error === 'not-allowed' ? 'El teléfono no me dejó usar el micrófono. Escribilo acá.' : e.error === 'network' ? 'Para escucharte hace falta internet. Escribilo acá.' : e.error === 'no-speech' ? 'No escuché nada. Tocá «Empezar de nuevo» o escribilo acá.' : 'No te pude escuchar. Escribilo acá.');
+    rec0.onend = () => { rec0 = null; if ($('#vozEscT').textContent === 'Te escucho…') $('#vozEscT').textContent = 'Esto escuché'; };
+    $('#vozEscT').textContent = 'Te escucho…'; rec0.start();
+  } catch (e) { sinMic('No pude usar el micrófono. Escribilo acá.'); }
+}
+$('#micBtn').onclick = hablar;
+$('#vozOtra').onclick = () => { micStop(); $('#vozTxt').value = ''; hablar(); };
 $('#dVoz').addEventListener('close', micStop);
-$('#vozTicket').onclick = () => { $('#dVoz').close(); pedirFoto('ticket'); };
-$('#vozTab').onclick = () => { $('#dVoz').close(); pedirFoto('tablero'); };
-$('#vozMan').onclick = () => { const t = $('#vozTxt').value.trim(); $('#dVoz').close(); openRec({ tipo: 'otro', fecha: hoyIso(), nota: t }); };
+$('#vozFoto').onclick = () => { $('#dVoz').close(); pedirFoto('auto'); };
 $('#vozGo').onclick = async () => {
-  micStop(); const t = $('#vozTxt').value.trim(); if (!t) { $('#vozMsg').textContent = 'Decí o escribí algo primero.'; return; }
-  if (!IA.lista(AI.cfg)) { $('#vozMsg').textContent = 'Para interpretarlo hace falta la IA (Ajustes). Mientras tanto podés cargarlo a mano.'; return; }
-  $('#vozMsg').textContent = 'Interpretando…'; $('#vozGo').disabled = true;
+  micStop(); const t = $('#vozTxt').value.trim(); if (!t) { $('#vozMsg').textContent = 'Todavía no dijiste nada. Contame qué hiciste o qué pagaste.'; return; }
+  $('#vozMsg').textContent = 'Un momento…'; $('#vozGo').disabled = true;
   try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto(t, hoyIso(), REG.TIPOS)); $('#dVoz').close(); recibirIA(out, 'voz', null); }
-  catch (e) { $('#vozMsg').textContent = e.message + ' Podés cargarlo a mano.'; }
+  catch (e) { console.warn(e.message); $('#vozMano').open = true; $('#vozMsg').textContent = 'Ahora no lo pude entender. Elegí abajo qué fue y anotalo vos.'; }
   $('#vozGo').disabled = false;
 };
 // Foto de un ticket o del tablero
 let fotoPista = 'ticket';
-function pedirFoto(p) { fotoPista = p; if (!IA.lista(AI.cfg)) { $('#rgMsg').textContent = 'Para leer fotos hace falta la IA (Ajustes). Podés cargarlo a mano.'; if (UI.view !== 'reg') setView('reg'); return; } $('#fotoIn').value = ''; $('#fotoIn').click(); }
+const vozAviso = (m) => { if (!$('#dVoz').open) openVoz(); $('#vozIA').hidden = false; vozPaso(false); $('#vozMano').open = true; $('#vozMsg').textContent = m; };
+function pedirFoto(p) { fotoPista = p; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
 $('#fotoIn').onchange = async (ev) => {
   const f = ev.target.files && ev.target.files[0]; if (!f) return;
   $('#busyTxt').textContent = 'Leyendo la foto…'; $('#dBusy').showModal();
@@ -303,18 +346,18 @@ $('#fotoIn').onchange = async (ev) => {
     const envio = await achicar(f, 1568, 0.85), guardar = await achicar(f, 1024, 0.6);
     const out = await IA.llamar(AI.cfg, IA.pedidoFoto(await aB64(envio), 'image/jpeg', hoyIso(), REG.TIPOS, fotoPista));
     $('#dBusy').close(); recibirIA(out, 'foto', guardar);
-  } catch (e) { $('#dBusy').close(); $('#rgMsg').textContent = e.message + ' Podés cargarlo a mano.'; if (UI.view !== 'reg') setView('reg'); }
+  } catch (e) { $('#dBusy').close(); console.warn(e.message); vozAviso('No pude leer la foto. Elegí abajo qué fue y anotalo vos.'); }
 };
 function recibirIA(out, origen, foto) {
   const ent = (out && Array.isArray(out.entradas) ? out.entradas : []).slice(0, 8);
-  if (!ent.length) { $('#rgMsg').textContent = (out && out.comentario ? out.comentario + ' ' : 'No encontré nada para registrar. ') + 'Podés cargarlo a mano.'; if (UI.view !== 'reg') setView('reg'); return; }
+  if (!ent.length) return vozAviso((out && out.comentario ? out.comentario + ' ' : 'No encontré nada para anotar. ') + 'Elegí abajo qué fue y anotalo vos.');
   openRec(null, { cola: ent.map((e) => Object.assign({}, e, { fecha: e.fecha || hoyIso() })), origen, foto, comentario: out.comentario || '' });
 }
 
 // Intervalos de aviso
 function openIv() {
   const cfg = regCfg(), ks = REG.KEYS.filter((k) => REG.TIPOS[k].grupo === 'mant' || REG.TIPOS[k].grupo === 'tramite');
-  $('#ivList').innerHTML = '<b></b><b class="mute">cada km</b><b class="mute">cada días</b><b class="mute">avisar</b>' + ks.map((k) => { const iv = REG.intervalo(k, cfg); return '<span>' + REG.TIPOS[k].n + '</span><input type="number" min="0" step="500" data-iv="' + k + '" data-f="km" value="' + (iv.km || '') + '" aria-label="' + REG.TIPOS[k].n + ', cada cuántos km"><input type="number" min="0" data-iv="' + k + '" data-f="dias" value="' + (iv.dias || '') + '" aria-label="' + REG.TIPOS[k].n + ', cada cuántos días"><input type="checkbox" data-iv="' + k + '" data-f="avisar"' + (iv.avisar ? ' checked' : '') + ' aria-label="Avisar ' + REG.TIPOS[k].n + '">'; }).join('');
+  $('#ivList').innerHTML = '<b></b><b class="mute">cada km</b><b class="mute">cada días</b><b class="mute" aria-label="avisar">sí</b>' + ks.map((k) => { const iv = REG.intervalo(k, cfg); return '<span>' + REG.TIPOS[k].n + '</span><input type="number" min="0" step="500" data-iv="' + k + '" data-f="km" value="' + (iv.km || '') + '" aria-label="' + REG.TIPOS[k].n + ', cada cuántos km"><input type="number" min="0" data-iv="' + k + '" data-f="dias" value="' + (iv.dias || '') + '" aria-label="' + REG.TIPOS[k].n + ', cada cuántos días"><input type="checkbox" data-iv="' + k + '" data-f="avisar"' + (iv.avisar ? ' checked' : '') + ' aria-label="Avisar ' + REG.TIPOS[k].n + '">'; }).join('');
   $('#dIv').showModal();
 }
 $('#rgIv').onclick = openIv;
@@ -325,7 +368,7 @@ $('#ivList').addEventListener('change', (ev) => {
   carSet('regcfg', cfg);
   // el lavado se recalcula enseguida: es el único aviso que no depende de un ticket
   if (el.dataset.iv === 'lavado' && el.dataset.f === 'dias') { const recs = recsOf(); for (const r of recs) { if (r.tipo === 'lavado' && r.proxAuto) r.proxFecha = c.dias ? REG.addDays(r.fecha, c.dias) : null; } carSet('reg', recs); }
-  UI.regSig = ''; UI.sig = '';
+  UI.regSig = ''; UI.sig = ''; toast('Guardado.');
 });
 
 // ---- Ajustes: IA y datos compartidos

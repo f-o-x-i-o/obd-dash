@@ -18,13 +18,15 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 
 ## Las tres pestañas
 
-- **Inicio**, para quien no sabe de autos: un semáforo, una frase con lo más importante y un botón para registrar algo. En "Ver más" están el resumen en lenguaje llano y las tarjetas (motor, salud, batería, próximo vencimiento, gastos, viajes). El semáforo y el texto fijo salen de reglas; con la IA configurada, Claude escribe el resumen a partir de esos mismos datos.
-- **Registro**: mantenimiento, trámites y gastos del auto en un solo lugar (aceite, service, VTV, batería, cubiertas, lavado, seguro, patente, multas, combustible, peajes, accesorios). Cada entrada puede tener km, costo y próximo vencimiento; la app avisa por fecha o por km, muestra los gastos por mes y por rubro y exporta CSV. Se carga a mano, dictando o con una foto del ticket o del tablero; lo que entiende la IA siempre se confirma antes de guardar.
+- **Inicio**, para quien no sabe de autos: un semáforo, una frase con lo más importante y qué hacer ahora, y un botón para registrar algo. En "Ver más" están el resumen en lenguaje llano y las tarjetas (motor, salud, batería, próximo vencimiento, gastos, viajes). El semáforo y el texto fijo salen de reglas; con la IA configurada, Claude escribe el resumen a partir de esos mismos datos. En modo demostración se ve un texto de ejemplo con el aspecto del de la IA.
+- **Registro**: mantenimiento, trámites y gastos del auto en un solo lugar (aceite, service, VTV, batería, cubiertas, lavado, seguro, patente, multas, combustible, peajes, accesorios). "Registrar algo" tiene dos opciones, hablar o sacar una foto; lo que entiende la IA siempre se confirma antes de guardar. Sin internet o sin IA quedan botones por tipo y un formulario corto. Cada entrada puede tener km, costo y próximo vencimiento; la app avisa por fecha o por km, muestra los gastos por mes y por rubro y exporta CSV. Al guardar o borrar hay un aviso con "Deshacer".
 - **Bajo el capó**: todo lo técnico (tablero OBD, osciloscopio, códigos, Salud del auto, registros, puente).
 
 ## Modo demostración
 
 En Ajustes. Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. No toca los autos reales, no se comparte y al apagarlo lo inventado se borra.
+
+Fuera de Bajo el capó la app apunta a alguien que no sabe de autos ni de tecnología: la auditoría de UX, sus fuentes y lo que falta validar están en `docs/auditoria-ux/AUDITORIA.md`.
 
 ## Inteligencia artificial
 
