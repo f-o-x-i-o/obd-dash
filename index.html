@@ -7,8 +7,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Foxio Car Diagnostics</title>
-<meta name="description" content="Foxio Car Diagnostics: tablero OBD2 en vivo para adaptadores ELM327 Bluetooth BLE: muestra los datos que informa cada auto, lee códigos de falla, registra en el teléfono y deja que Claude lo opere a través de un buzón en GitHub.">
+<title>Foxio Móvil</title>
+<meta name="description" content="Foxio Móvil: tablero OBD2 en vivo para adaptadores ELM327 Bluetooth BLE: muestra los datos que informa cada auto, lee códigos de falla, registra en el teléfono y deja que Claude lo opere a través de un buzón en GitHub.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -47,7 +47,7 @@ button.ghost{background:transparent}
 #claudeBusy{background:var(--acc);color:#1a0b05;font-weight:600;padding:6px 16px;text-align:center}
 </style>
 <header class="top"><div class="wrap">
-  <h1><img src="logo-fox.png" alt="" width="40" height="40"><span class="b">Foxio</span> <span>Car Diagnostics</span></h1>
+  <h1><img src="logo-fox.png" alt="" width="40" height="40"><span class="b">Foxio</span> <span>Móvil</span></h1>
   <div class="conn">
     <button id="bInstall" hidden>Instalar app</button>
     <button id="bConn" class="pri">Conectar adaptador</button>
@@ -1750,7 +1750,7 @@ const IA = (() => {
     'Los cruces entre códigos, golpes del acelerómetro y velocidad no están probados: presentalos siempre como hipótesis y decí que pueden ser casualidad.',
     'Los vencimientos de mantenimiento salen de lo que cargó el usuario y de intervalos típicos: son recordatorios, no certezas.'
   ];
-  const SYS_RESUMEN = 'Sos el asistente de Foxio Car Diagnostics, una app argentina que lee datos OBD2 del auto y lleva su mantenimiento y sus gastos. ' +
+  const SYS_RESUMEN = 'Sos el asistente de Foxio Móvil, una app argentina que lee datos OBD2 del auto y lleva su mantenimiento y sus gastos. ' +
     'Le escribís a una persona que no sabe de autos. Recibís un JSON con lo que la app sabe hoy. Tu trabajo es explicarlo en lenguaje llano, en español rioplatense (vos), corto y sin tecnicismos: ' +
     'si nombrás un código de falla, decí en palabras simples a qué se refiere.\n\n' +
     'Usá únicamente lo que está en el JSON. Si un dato falta, decí que la app no lo sabe; no lo completes con lo que suele pasar. No inventes causas, precios ni piezas.\n\n' +
@@ -1854,7 +1854,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '18/12 02:07';
+const APP_VERSION = '18/12 02:09';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -2685,7 +2685,7 @@ $('#hlEvAdd').onclick = () => {
 };
 $('#hlExport').onclick = () => {
   const st = hlState(), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Car Diagnostics', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Móvil', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
   a.download = 'salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
@@ -3518,7 +3518,7 @@ $('#iaTest').onclick = async () => {
 function paquete() {
   const car = curCar(); if (!car || car === 'simulador' || car === 'demo') return null;
   if (!SH.anon[car]) { const a = new Uint8Array(12); crypto.getRandomValues(a); SH.anon[car] = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); LS.set('compartir', SH); }
-  const st = hlLoad(car), info = st.info || {}, p = { app: 'Foxio Car Diagnostics', version: APP_VERSION, instrucciones_ia: IA.PROMPT_V, anon: SH.anon[car], consentimiento: true, creado: new Date().toISOString(), auto: { modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc } };
+  const st = hlLoad(car), info = st.info || {}, p = { app: 'Foxio Móvil', version: APP_VERSION, instrucciones_ia: IA.PROMPT_V, anon: SH.anon[car], consentimiento: true, creado: new Date().toISOString(), auto: { modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc } };
   if (SH.viajes) { p.salud = { estado: SALUD.evaluate(st), viajes: st.trips, casos: st.events.map((e) => ({ t: e.t, tipo: e.tipo, km: e.km, codigos: e.codigos, antes: e.antes })) }; p.viajes = LS.get('viajes:' + car, []); p.motor = LS.get('motor:' + car, null); p.cruces = LS.get('eventos:' + car, []).map((e) => ({ t: e.t, codigo: e.codigo, golpe: !!e.hipotesis })); }
   if (SH.registro) p.registro = recsOf().map((r) => ({ tipo: r.tipo, fecha: r.fecha, km: r.km, costo: r.costo, litros: r.litros, proxKm: r.proxKm, proxFecha: r.proxFecha, origen: r.origen }));
   if (SH.opiniones) p.opiniones = LS.get('opiniones', []).map((o) => ({ t: o.t, v: o.v, que: o.que, voto: o.voto, motivos: o.motivos, numero: o.numero, estado: o.estado }));

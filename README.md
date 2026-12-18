@@ -1,4 +1,4 @@
-# Foxio Car Diagnostics
+# Foxio Móvil
 
 Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computadora) y habla por Web Bluetooth con adaptadores ELM327 BLE.
 

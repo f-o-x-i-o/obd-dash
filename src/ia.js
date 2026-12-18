@@ -149,7 +149,7 @@ const IA = (() => {
     'Los cruces entre códigos, golpes del acelerómetro y velocidad no están probados: presentalos siempre como hipótesis y decí que pueden ser casualidad.',
     'Los vencimientos de mantenimiento salen de lo que cargó el usuario y de intervalos típicos: son recordatorios, no certezas.'
   ];
-  const SYS_RESUMEN = 'Sos el asistente de Foxio Car Diagnostics, una app argentina que lee datos OBD2 del auto y lleva su mantenimiento y sus gastos. ' +
+  const SYS_RESUMEN = 'Sos el asistente de Foxio Móvil, una app argentina que lee datos OBD2 del auto y lleva su mantenimiento y sus gastos. ' +
     'Le escribís a una persona que no sabe de autos. Recibís un JSON con lo que la app sabe hoy. Tu trabajo es explicarlo en lenguaje llano, en español rioplatense (vos), corto y sin tecnicismos: ' +
     'si nombrás un código de falla, decí en palabras simples a qué se refiere.\n\n' +
     'Usá únicamente lo que está en el JSON. Si un dato falta, decí que la app no lo sabe; no lo completes con lo que suele pasar. No inventes causas, precios ni piezas.\n\n' +

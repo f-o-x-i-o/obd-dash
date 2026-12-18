@@ -1,4 +1,4 @@
-// Servidor de Foxio Car Diagnostics (Cloudflare Worker).
+// Servidor de Foxio Móvil (Cloudflare Worker).
 // Para qué existe: la app es una página estática; una clave de API dentro de la página la vería cualquiera.
 // Acá vive la clave de Anthropic y, si se configura, el destino de los datos que los usuarios aceptan compartir.
 //
