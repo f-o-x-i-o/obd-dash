@@ -99,11 +99,12 @@ body:not([data-view=capo]) #bAll{display:none}
 body:not([data-view=capo]) .conn>:not(#bInstall){display:none}
 body:not([data-view=capo]) #st:not([data-k=err]){display:none}
 body:not([data-view=capo]) .top h1 span:not(.b){display:none}
-.txt{margin:14px 0;font-size:17px;line-height:1.55}
-.txt h3{margin:0 0 6px;font:600 20px/1.2 var(--num)}
-.txt p{margin:0 0 10px}.txt ul{margin:0 0 10px;padding-left:20px}.txt li{margin:4px 0}
+.txt{margin:8px 0 22px;font-size:17px;line-height:1.45}
+.txt h3{margin:0 0 14px;font:700 24px/1.15 var(--num)}
+.txt p{margin:0 0 6px;color:var(--mute);font-size:16px}.txt p b{color:var(--ink);font-weight:600;margin-right:6px}
+.txt .hacer{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}.txt .hacer li{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:18px;line-height:1.3}.txt .hacer li::before{content:'';flex:none;width:10px;height:10px;margin-top:7px;border-radius:50%;background:var(--acc)}
 .txt .hip{border-left:3px solid var(--warn);padding:6px 12px;background:var(--panel);border-radius:0 10px 10px 0;font-size:15px;margin:0 0 10px}
-.txt .src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:15px}
+.txt .src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:14px;margin-top:12px}
 .txt .src button{min-height:48px;padding:0 14px;font-size:16px}.txt .src button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px;margin:14px 0}
 .card{text-align:start;display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:122px;height:auto}
@@ -1452,7 +1453,7 @@ const IA = (() => {
   const API = 'https://api.anthropic.com/v1/messages';
   const VERSION = '2026-10-21';
   const BETA = 'server-side-fallback-2026-07-01'; // si el modelo declina un pedido, la API lo reintenta en otro modelo
-  const PROMPT_V = 'p1'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
+  const PROMPT_V = 'p2'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
 
   // ---- 1. Privacidad: nada que identifique al auto o a la persona sale del teléfono
   const VIN = /\b[A-HJ-NPR-Z0-9]{17}\b/g;
@@ -1530,13 +1531,13 @@ const IA = (() => {
   function fijo(ctx) {
     const sm = semaforo(ctx), m = ctx.motor || {}, s = ctx.salud || {}, p = [], hacer = [];
     if (sm.estado === 'gris') {
-      p.push('Anotá lo que le hacés al auto y lo que gastás: la app te avisa cuando se acerque un vencimiento. Si tenés el lector que se enchufa al auto, conectalo desde Bajo el capó y con cada viaje la app aprende cómo anda.');
+      p.push('Anotá lo que le hacés al auto y lo que gastás: la app te avisa cuando venza algo.');
     } else {
-      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico de confianza y mostrale los avisos de falla: están en Bajo el capó, Códigos de falla.'); }
+      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico y mostrale los avisos de falla (Bajo el capó).'); }
       if (sm.amarillo.length) p.push(sm.amarillo.join(' '));
-      if (!sm.rojo.length && !sm.amarillo.length) p.push('La app no tiene avisos' + (m.leido ? ': sin avisos de falla la última vez que se conectó al auto' : '') + '. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
-      if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Un aviso de Salud dice que algo cambió, no qué se rompió. Conviene hacerlo revisar.');
-      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('La app todavía está conociendo cómo anda tu auto (' + (s.viajes || 0) + ' viajes mirados). Mientras tanto no avisa cambios.');
+      if (!sm.rojo.length && !sm.amarillo.length) p.push((m.leido ? 'Motor: sin avisos de falla. ' : 'Sin avisos. ') + 'Eso no quiere decir que el auto esté sano.');
+      if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Algo cambió en cómo anda: conviene hacerlo revisar.');
+      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('La app todavía está conociendo cómo anda tu auto.');
     }
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
     if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
@@ -1561,16 +1562,17 @@ const IA = (() => {
   // Texto de ejemplo para el modo demostración: tiene la forma de un resumen escrito por la IA, pero sale de reglas sobre los datos inventados.
   function ejemplo(ctx) {
     const c = enCorto(ctx), sm = semaforo(ctx), g = ctx.gastos || {}, vj = ctx.viajes_30_dias || {}, m = ctx.motor || {}, p = [], hacer = [];
-    const venc = (ctx.vencimientos || []).filter((v) => v.estado === 'vencido'), prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
+    const venc = (ctx.vencimientos || []).filter((v) => v.estado === 'vencido').sort((a, b) => (a.tipo === 'lavado') - (b.tipo === 'lavado')), prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
     const plata = (x) => '$ ' + String(Math.round(x || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    if (sm.rojo.length) { p.push(sm.rojo.join(' ') + ' La app no sabe la causa: eso lo tiene que ver un mecánico.'); hacer.push('Llevalo a un mecánico de confianza y mostrale los avisos de falla (están en Bajo el capó).'); }
-    if (venc.length) p.push('Tenés ' + (venc.length === 1 ? 'una cosa vencida' : venc.length + ' cosas vencidas') + ': ' + venc.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
-    if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
-    if (!sm.rojo.length && !venc.length && !prox.length) p.push('No tenés nada vencido ni por vencer en estos días.');
-    if (m.leido && !sm.rojo.length) p.push('La última vez que la app se conectó al auto no había avisos de falla. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
-    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes llevás gastados ' + plata(g.mes_actual) + (g.rubros && g.rubros[0] ? '; en el año, lo que más pesa es ' + minus(g.rubros[0].rubro) : '') + '.' : '', vj.cantidad ? 'En los últimos 30 días hiciste ' + vj.cantidad + ' viajes y unos ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
-    for (const v of venc.slice().sort((a, b) => (a.tipo === 'lavado') - (b.tipo === 'lavado')).slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Cuando laves el auto, anotalo.' : 'Ocupate de: ' + minus(v.nombre) + '. Cuando lo hagas, registralo hablando o con una foto del comprobante.');
-    if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en: ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
+    const y = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0] || ''), cuando = (v) => v.texto.replace(/^en /, '').replace(/ o en .*/, '');
+    if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico y mostrale los avisos de falla.'); }
+    if (venc.length > 1) p.push('Vencido: ' + y(venc.map((v) => minus(v.nombre))) + '.');
+    if (prox.length) p.push('Se acerca: ' + y(prox.slice(0, 3).map((v) => minus(v.nombre).replace(/^cambio de /, '') + ' (' + cuando(v) + ')')) + '.');
+    if (!sm.rojo.length && !venc.length && !prox.length) p.push('Nada vencido ni por vencer.');
+    if (m.leido && !sm.rojo.length) p.push('Motor: sin avisos de falla. No quiere decir que esté sano.');
+    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes gastaste ' + plata(g.mes_actual) + '.' : '', vj.cantidad ? 'Hiciste ' + vj.cantidad + ' viajes, ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
+    for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y registralo con voz o foto.');
+    if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
     return { titular: c.texto, parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: [], origen: 'ejemplo' };
   }
 
@@ -1588,7 +1590,7 @@ const IA = (() => {
     'si nombrás un código de falla, decí en palabras simples a qué se refiere.\n\n' +
     'Usá únicamente lo que está en el JSON. Si un dato falta, decí que la app no lo sabe; no lo completes con lo que suele pasar. No inventes causas, precios ni piezas.\n\n' +
     'Límites de lo que la app sabe (respetalos siempre, porque si no la app promete algo que no puede cumplir):\n- ' + LIMITES.join('\n- ') + '\n\n' +
-    'Formato: titular de hasta 8 palabras; 1 a 3 párrafos cortos (lo más importante primero); que_hacer con 0 a 3 acciones concretas y prudentes (ante códigos de falla o testigo encendido, sugerí un taller); ' +
+    'Formato: titular de hasta 8 palabras; 1 a 3 párrafos de una oración corta cada uno, lo más importante primero, sin paréntesis ni punto y coma y sin repetir el titular (unas 40 palabras entre todos); cada acción de que_hacer en hasta 10 palabras; que_hacer con 0 a 3 acciones concretas y prudentes (ante códigos de falla o testigo encendido, sugerí un taller); ' +
     'hipotesis sólo si el JSON trae eventos marcados como hipótesis, y cada una tiene que decir que no está comprobada. Sin emojis ni markdown.';
   const ESQ_RESUMEN = {
     type: 'object', additionalProperties: false, required: ['titular', 'parrafos', 'que_hacer', 'hipotesis'],
@@ -1685,7 +1687,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '18/12 00:43';
+const APP_VERSION = '18/12 01:00';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -2912,8 +2914,8 @@ function paintHome(force) {
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
   const voto = cache && useIA ? cache.voto : 0;
-  $('#hmTxt').innerHTML = (useIA || ej ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
-    (txt.que_hacer && txt.que_hacer.length ? '<ul>' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+  $('#hmTxt').innerHTML = (useIA || ej ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+    txt.parrafos.map((p) => '<p>' + esc(p).replace(/^([^:.]{3,14}):/, '<b>$1</b>') + '</p>').join('') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
     '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
     (AI.busy || !IA.lista(AI.cfg) ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
@@ -2921,7 +2923,7 @@ function paintHome(force) {
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
   // Tarjetas
   const m = ctx.motor, nCod = m.guardados.length + m.pendientes.length, s = ctx.salud.numeros, mal = s.filter((n) => n.estado === 'cambió' || n.estado === 'fuera de rango'), apr = s.every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos');
-  const v0 = ctx.vencimientos.find((v) => v.estado !== 'sin registro') || ctx.vencimientos[0], g = REG.gastos(recsOf(), ctx.hoy, 6), bat = ctx.bateria;
+  const v0 = ctx.vencimientos.find((v) => v.estado !== 'sin registro' && v.tipo !== 'lavado') || ctx.vencimientos.find((v) => v.estado !== 'sin registro') || ctx.vencimientos[0], g = REG.gastos(recsOf(), ctx.hoy, 6), bat = ctx.bateria;
   const dias = Array(30).fill(0); for (const x of carLS('viajes', [])) { const d = 29 - Math.floor((Date.now() - x.t) / 86400000); if (d >= 0 && d < 30) dias[d] += x.km; }
   // Sólo se pueden tocar las tarjetas que llevan a algo que el usuario común entiende (Registro). Las demás informan.
   const card = (k, s2, icon, hd, b, small, extra) => { const tag = k === 'venc' || k === 'gastos' ? 'button' : 'div'; return '<' + tag + ' class="card" data-card="' + k + '" data-s="' + s2 + '"><span class="hd">' + ic(icon) + esc(hd) + '</span><b>' + esc(b) + '</b><small>' + esc(small) + '</small>' + (extra || '') + '</' + tag + '>'; };
