@@ -48,7 +48,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await pg.click('#recMas summary'); await pg.fill('#recLugar', 'Lubricentro');
   ok(await pg.locator('#recRstL').isHidden(), 'aceite no ofrece reiniciar Salud');
   await pg.click('#recSave'); await pg.waitForTimeout(300);
-  ok(/quedó anotado: Cambio de aceite, \$ 85\.000/.test(await txt('#toast')) && await pg.locator('#toastUndo').isVisible(), 'al guardar avisa qué anotó y deja deshacer');
+  ok(/Quedó anotado: Cambio de aceite, \$ 85\.000/.test(await txt('#toast')) && await pg.locator('#toastUndo').isVisible(), 'al guardar avisa qué anotó y deja deshacer');
   ok(/Cambio de aceite/.test(await txt('#rgDue')) && /10\.000 km/.test(await txt('#rgDue')), 'vencimiento de aceite por intervalo típico');
   ok(/85\.000/.test(await txt('#rgTot')), 'gasto del mes');
   // VTV vencida (fecha vieja) y service con reinicio de Salud
@@ -162,6 +162,8 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   const rr = await pg.evaluate(() => __obd.runOp({ op: 'inicio' }).then((r) => r.ok && !!r.semaforo));
   ok(rr, 'puente: operación inicio');
   ok(await pg.locator('#hmAg').isHidden(), 'fuera de la demostración no hay cuadro del agente');
+  await pg.click('.tabs [data-view=reg]'); await pg.waitForTimeout(300);
+  ok((await pg.locator('#rgPet .pet').count()) === 1 && (await pg.locator('#vozTit .pet').count()) === 1 && (await pg.locator('#csTit .pet').count()) === 1, 'el personaje acompaña en Registro, Registrar algo y Tu auto');
   // La app como se publica: tradicional, sin IA, sin micrófono y sin lectura de fotos en la interfaz
   const cx2 = await br.newContext({ viewport: { width: 390, height: 844 } }), p2 = await cx2.newPage();
   p2.on('pageerror', (e) => errs.push(e.message));
@@ -175,6 +177,9 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await p2.click('#vozTipos [data-t=seguro]');
   ok(await p2.locator('#recIAr').isHidden() && await p2.locator('#recCosto').isVisible(), 'tradicional: el formulario no ofrece dictar ni sacar foto');
   await p2.fill('#recCosto', '58000'); if (shots) await p2.screenshot({ path: path.join(shots, '21-formulario-tradicional.png') }); await p2.click('#recSave'); await p2.waitForTimeout(400);
+  ok(await p2.locator('#toastPet .pet').isVisible() && /¡Listo!/.test(await p2.locator('#toastTxt').innerText()), 'al guardar, el personaje festeja en el aviso');
+  if (shots) await p2.screenshot({ path: path.join(shots, '24-guardado.png') });
+  await p2.click('.tabs [data-view=reg]'); await p2.waitForTimeout(300); if (shots) await p2.screenshot({ path: path.join(shots, '25-registro.png') }); await p2.click('.tabs [data-view=home]'); await p2.waitForTimeout(300);
   await p2.click('#hmMore summary'); await p2.waitForTimeout(900);
   const hm = await p2.locator('#vHome').innerText();
   ok(!/\bIA\b|inteligencia|hablando|voz|foto/i.test(hm) && (await p2.locator('[data-hm=ia]').count()) === 0, 'tradicional: Inicio no nombra la IA, la voz ni la foto, aunque haya una clave guardada');

@@ -31,7 +31,7 @@ const TOAST = { timer: 0, gone: null };
 function toastOff(run) { clearTimeout(TOAST.timer); const g = TOAST.gone; TOAST.gone = null; try { $('#toast').hidePopover(); } catch (e) {} if (run && g) g(); }
 function toast(msg, undo, gone) {
   toastOff(true);
-  $('#toastTxt').textContent = msg; $('#toastUndo').hidden = !undo; TOAST.gone = gone || null;
+  $('#toastPet').innerHTML = undo ? petB('verde') : ''; $('#toastTxt').textContent = msg; $('#toastUndo').hidden = !undo; TOAST.gone = gone || null;
   $('#toastUndo').onclick = () => { toastOff(false); undo(); UI.regSig = ''; UI.sig = ''; homeTick(); };
   try { $('#toast').showPopover(); } catch (e) {} TOAST.timer = setTimeout(() => toastOff(true), undo ? 8000 : 5000);
 }
@@ -209,6 +209,7 @@ function paintReg(force) {
   const car = curCar(), recs = recsOf(), hoy = hoyIso(), k = kmNow(), fil = $('#rgFil').value;
   const sig = JSON.stringify([car, recs, regCfg(), hoy, k, fil]);
   if (!force && sig === UI.regSig) return; UI.regSig = sig;
+  $('#rgPet').innerHTML = petB(car ? IA.semaforo(armarContexto()).estado : 'gris');
   $('#rgCar').textContent = !car ? 'Para empezar, decime cómo le decís a tu auto.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (car === 'demo' ? ' (modo demostración: todo lo que ves acá es inventado)' : '') + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' : '');
   $('#rgQuick').innerHTML = car ? quickHtml() : '<button class="pri" data-q="auto">Empezar</button>';
   const due = REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null).filter((d) => d.estado !== 'sin registro'), EST = { vencido: 'Vencido', pronto: 'Falta poco', ok: 'Al día' };
@@ -219,7 +220,7 @@ function paintReg(force) {
   $('#rgChart').innerHTML = g.total ? '<svg class="chart" viewBox="0 0 360 150" role="img" aria-label="Gastos por mes, últimos 12 meses">' + g.porMes.map((x, i) => { const h = (x.total / mx) * 110; return '<rect x="' + (i * 30 + 4) + '" y="' + (122 - h).toFixed(1) + '" width="22" height="' + Math.max(1, h).toFixed(1) + '" rx="3" fill="' + (i === 11 ? 'var(--acc)' : '#7a8794') + '"><title>' + x.mes + ': ' + pesos(x.total) + '</title></rect><text x="' + (i * 30 + 15) + '" y="140" text-anchor="middle" font-size="13" fill="#aab5bf">' + MES[+x.mes.slice(5) - 1] + '</text>'; }).join('') + '</svg>' : '<p class="mute">Todavía no anotaste ningún gasto.</p>';
   $('#rgRub').innerHTML = g.rubros.map((r) => '<div class="rub"><span>' + esc(r.nombre) + '</span><i style="width:' + ((r.total / g.rubros[0].total) * 100).toFixed(1) + '%"></i><b>' + pesos(r.total) + '</b></div>').join('');
   const list = recs.filter((r) => !fil || (REG.TIPOS[r.tipo] || {}).grupo === fil).sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
-  $('#rgList').innerHTML = list.length ? '<ul class="sess">' + list.map((r) => '<li><div><b>' + esc((REG.TIPOS[r.tipo] || {}).n || r.tipo) + '</b> · ' + fechaAr(r.fecha) + (r.costo ? ' · ' + pesos(r.costo) : '') + '<br><span class="mute">' + esc([r.km != null ? REG.miles(r.km) + ' km' : '', r.litros ? String(r.litros).replace('.', ',') + ' l' : '', r.lugar, r.nota, r.foto ? 'con foto' : ''].filter(Boolean).join(' · ')) + '</span></div><button class="ghost" data-edit="' + esc(r.id) + '">Corregir</button></li>').join('') + '</ul>' : '<p class="mute">' + (recs.length ? 'No hay nada de ese tipo.' : 'Todavía no anotaste nada. Tocá «Registrar algo».') + '</p>';
+  $('#rgList').innerHTML = list.length ? '<ul class="sess">' + list.map((r) => '<li><div><b>' + esc((REG.TIPOS[r.tipo] || {}).n || r.tipo) + '</b> · ' + fechaAr(r.fecha) + (r.costo ? ' · ' + pesos(r.costo) : '') + '<br><span class="mute">' + esc([r.km != null ? REG.miles(r.km) + ' km' : '', r.litros ? String(r.litros).replace('.', ',') + ' l' : '', r.lugar, r.nota, r.foto ? 'con foto' : ''].filter(Boolean).join(' · ')) + '</span></div><button class="ghost" data-edit="' + esc(r.id) + '">Corregir</button></li>').join('') + '</ul>' : (recs.length ? '<p class="mute">No hay nada de ese tipo.</p>' : '<div class="vacio">' + petB('gris') + '<span>Todavía no anotaste nada. Tocá «Registrar algo».</span></div>');
 }
 $('#rgFil').onchange = () => paintReg(true);
 $('#rgDue').addEventListener('click', (ev) => { const b = ev.target.closest('[data-done]'); if (b) openRec({ tipo: b.dataset.done, fecha: hoyIso() }, { fijo: true }); });
@@ -252,6 +253,8 @@ function mascota(e) {
     '<g class="petO"><circle cx="30" cy="56" r="7" fill="#fff"/><circle cx="66" cy="56" r="7" fill="#fff"/><circle cx="30" cy="' + (56 + mira) + '" r="3" fill="#1b2126" stroke="none"/><circle cx="66" cy="' + (56 + mira) + '" r="3" fill="#1b2126" stroke="none"/></g>' +
     cejas + boca + extra + '</g></svg>';
 }
+const petB = (e) => '<span class="petB" data-e="' + e + '">' + mascota(e) + '</span>';
+$$('[data-pet]').forEach((el) => (el.innerHTML = petB(el.dataset.pet)));
 const aB64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
 
 // Formulario de una entrada. Sirve para cargar a mano, para editar y para confirmar lo que entendió la IA.
@@ -363,7 +366,7 @@ $('#recSave').onclick = async () => {
     const st = hlLoad(car); SALUD.addEvent(st, { t: Date.parse(n.rec.fecha + 'T12:00:00'), tipo: REG.TIPOS[t].n, texto: n.rec.nota, km: n.rec.km, codigos: (carLS('motor', {}).guardados || []).map((c) => c.codigo) }); LS.set(hlKey(car), st); HL.eval = null;
   }
   $('#rgMsg').textContent = '';
-  toast((RC.edit ? 'Corregido: ' : 'Listo, quedó anotado: ') + REG.TIPOS[t].n + (n.rec.costo ? ', ' + pesos(n.rec.costo) : n.rec.km != null && t === 'odometro' ? ', ' + REG.miles(n.rec.km) + ' km' : '') + '.', () => { carSet('reg', antes); if (fotoNueva) fotoDel(fotoNueva); });
+  toast((RC.edit ? 'Corregido: ' : '¡Listo! Quedó anotado: ') + REG.TIPOS[t].n + (n.rec.costo ? ', ' + pesos(n.rec.costo) : n.rec.km != null && t === 'odometro' ? ', ' + REG.miles(n.rec.km) + ' km' : '') + '.', () => { carSet('reg', antes); if (fotoNueva) fotoDel(fotoNueva); });
   nextRec();
 };
 $('#recDel').onclick = () => { // se borra al toque y se puede deshacer; la foto recién se borra cuando ya no hay vuelta atrás
