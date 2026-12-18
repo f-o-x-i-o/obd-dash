@@ -1685,7 +1685,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '18/12 00:42';
+const APP_VERSION = '18/12 00:43';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
