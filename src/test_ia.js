@@ -59,6 +59,8 @@ const resp = (status, body) => async () => ({ ok: status < 300, status, json: as
   eq([out.titular, seen.u, seen.o.headers['x-api-key'], seen.o.headers['anthropic-dangerous-direct-browser-access']], [bueno.titular, 'https://api.anthropic.com/v1/messages', 'sk-test', 'true'], 'clave propia: va directo a la API');
   await IA.llamar({ modo: 'servidor', url: 'https://x.workers.dev/', codigo: 'abc' }, pr, async (u, o) => { seen = { u, o }; return resp(200, okBody)(); });
   eq([seen.u, seen.o.headers.Authorization, seen.o.headers['x-api-key']], ['https://x.workers.dev/ia', 'Bearer abc', undefined], 'servidor: la clave no viaja desde el teléfono');
+  await IA.llamar({ modo: 'servidor', url: 'https://x.workers.dev' }, pr, async (u, o) => { seen = { u, o }; return resp(200, okBody)(); });
+  eq([seen.u, 'Authorization' in seen.o.headers, IA.lista({ modo: 'servidor', url: 'https://x.workers.dev' })], ['https://x.workers.dev/ia', false, true], 'servidor abierto: funciona sin código ni clave en el teléfono');
   const err = async (cfg, f) => { try { await IA.llamar(cfg, pr, f); return 'sin error'; } catch (e) { return e.message; } };
   eq(await err({ modo: 'no' }), 'La IA no está configurada.', 'sin configurar');
   eq((await err({ modo: 'clave', clave: 'x' }, resp(401, { error: { message: 'invalid x-api-key' } }))).startsWith('La clave de la IA no es válida'), true, 'clave inválida');

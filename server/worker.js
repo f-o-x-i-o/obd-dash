@@ -4,9 +4,11 @@
 //
 // Secretos (wrangler secret put ...):
 //   ANTHROPIC_API_KEY  clave de la API de Claude
-//   CODIGOS            códigos de acceso separados por coma (uno por persona o por auto)
+//   CODIGOS            opcional: códigos de acceso separados por coma. Sin esto el servidor queda en modo abierto:
+//                      cualquiera que use la app puede pedir, sin cargar nada, y los topes (KV TOPES) son obligatorios.
 //   GH_TOKEN           opcional: token de GitHub con permiso Contents: Read and write sobre DATOS_REPO
-// Variables (wrangler.toml): ORIGENES, MODELO, TOPE_DIARIO, DATOS_REPO. KV opcional: TOPES.
+// Variables (wrangler.toml): ORIGENES, MODELO, TOPE_DIARIO (por dispositivo o código), TOPE_GLOBAL (todos juntos), DATOS_REPO.
+// KV TOPES: obligatorio en modo abierto, opcional con códigos.
 const API = 'https://api.anthropic.com/v1/messages';
 const VIN = /\b[A-HJ-NPR-Z0-9]{17}\b/g;
 
@@ -20,11 +22,16 @@ function codigo(req, env) {
   const c = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   return c && (env.CODIGOS || '').split(',').map((s) => s.trim()).filter(Boolean).includes(c) ? c : null;
 }
-async function tope(env, cod) {
-  if (!env.TOPES) return true; // sin KV no hay tope diario: conviene poner un límite de gasto en la consola de Anthropic
-  const k = 'n:' + cod + ':' + new Date().toISOString().slice(0, 10), n = +(await env.TOPES.get(k)) || 0;
-  if (n >= (+env.TOPE_DIARIO || 200)) return false;
-  await env.TOPES.put(k, String(n + 1), { expirationTtl: 172800 });
+const abierto = (env) => !(env.CODIGOS || '').trim();
+// Quién pide: el código, o en modo abierto la IP (aproxima "un teléfono")
+const quien = (req, env) => (abierto(env) ? 'ip:' + (req.headers.get('CF-Connecting-IP') || '?') : codigo(req, env));
+// Dos topes por día: uno por dispositivo o código y uno global, que es el que protege la cuenta si alguien abusa.
+async function tope(env, id) {
+  if (!env.TOPES) return true; // sólo pasa con códigos: en modo abierto el servidor exige el KV
+  const dia = new Date().toISOString().slice(0, 10), kg = 'n:global:' + dia, kd = 'n:' + id + ':' + dia;
+  const [g, d] = (await Promise.all([env.TOPES.get(kg), env.TOPES.get(kd)])).map((x) => +x || 0);
+  if (g >= (+env.TOPE_GLOBAL || 500) || d >= (+env.TOPE_DIARIO || (abierto(env) ? 40 : 200))) return false;
+  await Promise.all([env.TOPES.put(kg, String(g + 1), { expirationTtl: 172800 }), env.TOPES.put(kd, String(d + 1), { expirationTtl: 172800 })]);
   return true;
 }
 
@@ -74,12 +81,13 @@ export default {
     const cors = corsFor(req, env), u = new URL(req.url);
     if (!cors) return json({ error: 'Origen no permitido' }, 403, {});
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (req.method === 'GET' && u.pathname === '/') return json({ ok: true, ia: !!env.ANTHROPIC_API_KEY, datos: !!(env.GH_TOKEN && env.DATOS_REPO) }, 200, cors);
-    const cod = codigo(req, env);
+    if (req.method === 'GET' && u.pathname === '/') return json({ ok: true, ia: !!env.ANTHROPIC_API_KEY, abierto: abierto(env), datos: !!(env.GH_TOKEN && env.DATOS_REPO) }, 200, cors);
+    if (abierto(env) && !env.TOPES) return json({ error: 'Servidor en modo abierto sin topes: falta el KV TOPES' }, 500, cors);
+    const cod = quien(req, env);
     if (!cod) return json({ error: 'Código de acceso inválido' }, 401, cors);
     try {
       if (req.method === 'POST' && u.pathname === '/ia') { if (!(await tope(env, cod))) return json({ error: 'Tope diario alcanzado' }, 429, cors); return await ia(req, env, cors); }
-      if (req.method === 'POST' && u.pathname === '/datos') return await datos(req, env, cors);
+      if (req.method === 'POST' && u.pathname === '/datos') { if (!(await tope(env, cod))) return json({ error: 'Tope diario alcanzado' }, 429, cors); return await datos(req, env, cors); }
       if (req.method === 'DELETE' && u.pathname.startsWith('/datos/')) return await datos(req, env, cors, u.pathname.slice(7));
     } catch (e) { return json({ error: 'Error del servidor: ' + e.message }, 500, cors); }
     return json({ error: 'No existe' }, 404, cors);

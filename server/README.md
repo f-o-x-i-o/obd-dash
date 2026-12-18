@@ -1,24 +1,35 @@
 # Servidor de Foxio (Cloudflare Worker)
 
-La app es una página estática en GitHub Pages. Una clave de la API de Claude escrita en la página quedaría a la vista de cualquiera, así que la clave vive acá. El teléfono manda el pedido con un código de acceso; el servidor le agrega la clave, fija el modelo y lo reenvía a Anthropic.
+La app es una página estática en GitHub Pages. Una clave de la API de Claude escrita en la página quedaría a la vista de cualquiera, así que la clave vive acá. El teléfono manda el pedido; el servidor le agrega la clave, fija el modelo y lo reenvía a Anthropic.
 
-Sin este servidor la app también funciona: cada persona puede cargar su propia clave (queda guardada sólo en su teléfono), y sin IA la pantalla Inicio muestra textos fijos.
+Con el servidor publicado y su dirección cargada en `src/ia.js` (`SERVIDOR`), la IA funciona sola: el usuario no carga ninguna clave ni código.
 
-## Publicarlo
+## Publicarlo (una sola vez)
 
 Hace falta una cuenta gratis de Cloudflare y una clave de Anthropic (console.anthropic.com).
 
 ```
 cd server
 npx wrangler login
+npx wrangler kv namespace create TOPES        # devuelve un id: pegarlo en wrangler.toml
 npx wrangler secret put ANTHROPIC_API_KEY     # la clave de Claude
-npx wrangler secret put CODIGOS               # códigos de acceso separados por coma, ej. simon-7f3k9,lorena-2m8x1
 npx wrangler deploy
 ```
 
-`wrangler deploy` muestra la dirección (`https://foxio-ia.<cuenta>.workers.dev`). En la app: Ajustes, Inteligencia artificial, "Servidor de Foxio", pegar la dirección y el código.
+`wrangler deploy` muestra la dirección (`https://foxio-ia.<cuenta>.workers.dev`). Esa dirección va en `SERVIDOR`, en `src/ia.js`; después `python3 src/build.py` y publicar.
 
-Conviene poner un límite de gasto mensual en la consola de Anthropic. El tope diario por código es opcional (ver `wrangler.toml`).
+## Para que no te gasten la clave
+
+El servidor queda abierto a quien use la app, así que el gasto se limita por cuatro lados:
+
+1. **Límite de gasto mensual en la consola de Anthropic.** Es el único techo duro: ponelo antes de publicar.
+2. **Tope global por día** (`TOPE_GLOBAL`, 500 pedidos): pase lo que pase, no se atienden más pedidos ese día.
+3. **Tope por teléfono por día** (`TOPE_DIARIO`, 40 pedidos), contado por dirección IP.
+4. **Sólo desde la app** (`ORIGENES`), con el modelo fijado por el servidor, sin herramientas y con tamaño máximo de pedido.
+
+El control de origen frena a otras páginas web, pero no a alguien que escriba un programa para llamar al servidor: para eso están los topes. Un resumen de Inicio cuesta unos pocos centavos de dólar; una foto, algo más.
+
+Si preferís cerrarlo, cargá `npx wrangler secret put CODIGOS` con códigos separados por coma: ahí cada persona tiene que poner su código en Ajustes y deja de ser transparente.
 
 ## Recibir datos compartidos (loop de mejora, opcional)
 
@@ -28,10 +39,8 @@ Conviene poner un límite de gasto mensual en la consola de Anthropic. El tope d
 
 Cada envío queda como `datos/<identificador anónimo>/<fecha>.json`. Si la persona retira el consentimiento y pide borrar, la app llama a `DELETE /datos/<identificador>` y el servidor borra esos archivos.
 
-## Qué controla
+## Qué no hace
 
-- Sólo acepta pedidos desde la app (`ORIGENES`) y con un código de `CODIGOS`.
-- El modelo lo fija el servidor (`MODELO`); el teléfono no puede elegir otro ni pedir herramientas.
 - No guarda los pedidos de IA.
 - Antes de guardar un paquete de datos vuelve a tachar cualquier cosa con forma de VIN.
 

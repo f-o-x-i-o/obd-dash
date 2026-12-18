@@ -93,7 +93,8 @@ function armarContexto() {
 const firma = (c) => JSON.stringify([IA.semaforo(c), c.salud.numeros.map((n) => n.estado), c.vencimientos.map((v) => v.tipo + v.estado), c.eventos.length, c.motor.leido]);
 
 // ---- IA: configuración y resumen
-const AI = { cfg: Object.assign({ modo: 'no', url: '', codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
+const AI = { cfg: Object.assign({ modo: IA.SERVIDOR ? 'servidor' : 'no', url: IA.SERVIDOR, codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
+if (IA.SERVIDOR && AI.cfg.modo === 'no' && !LS.get('ia', {}).elegido) { AI.cfg.modo = 'servidor'; AI.cfg.url = IA.SERVIDOR; } // quien nunca eligió usa el servidor de Foxio
 async function genResumen(manual) {
   const car = curCar(); if (!car || AI.busy) return;
   if (!IA.lista(AI.cfg)) { if (manual) openCfg(); return; }
@@ -337,7 +338,7 @@ function paintCfg() {
   $('#iaUrl').value = AI.cfg.url; $('#iaCod').value = ''; $('#iaCod').placeholder = AI.cfg.codigo ? 'Código guardado en este dispositivo' : ''; $('#iaClave').value = ''; $('#iaClave').placeholder = AI.cfg.clave ? 'Clave guardada en este dispositivo' : 'sk-ant-…';
   $('#iaAuto').checked = AI.cfg.auto;
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
-  $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
+  $('#shSend').textContent = AI.cfg.url ? 'Enviar ahora' : 'Descargar el paquete';
 }
 function openCfg() { $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
@@ -345,7 +346,7 @@ $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.
 function saveIa() {
   AI.cfg.modo = ($$('[name=iaModo]').find((r) => r.checked) || {}).value || 'no';
   AI.cfg.url = $('#iaUrl').value.trim(); if ($('#iaCod').value.trim()) AI.cfg.codigo = $('#iaCod').value.trim(); if ($('#iaClave').value.trim()) AI.cfg.clave = $('#iaClave').value.trim();
-  AI.cfg.auto = $('#iaAuto').checked; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
+  AI.cfg.auto = $('#iaAuto').checked; AI.cfg.elegido = true; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
   $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : IA.lista(AI.cfg) ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
 }
 $('#iaSave').onclick = saveIa;
@@ -372,16 +373,16 @@ const saveSh = () => { SH.on = $('#shOn').checked; SH.viajes = $('#shViajes').ch
 $('#shVer').onclick = () => { const p = $('#shPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(paquete(), null, 1) || 'Elegí un auto primero.'; };
 $('#shSend').onclick = async () => {
   const p = paquete(); if (!p) { $('#shMsg').textContent = 'Elegí un auto primero.'; return; }
-  if (!(AI.cfg.url && AI.cfg.codigo)) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })); a.download = 'foxio-datos-' + p.anon.slice(0, 6) + '.json'; document.body.appendChild(a); a.click(); a.remove(); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
+  if (!AI.cfg.url) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })); a.download = 'foxio-datos-' + p.anon.slice(0, 6) + '.json'; document.body.appendChild(a); a.click(); a.remove(); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
   $('#shMsg').textContent = 'Enviando…';
-  try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AI.cfg.codigo }, body: JSON.stringify(p) }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Enviado. Gracias.' : 'No se pudo enviar: ' + (j.error || r.status); if (r.ok) { SH.ultimo = Date.now(); LS.set('compartir', SH); } }
+  try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, AI.cfg.codigo ? { Authorization: 'Bearer ' + AI.cfg.codigo } : {}), body: JSON.stringify(p) }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Enviado. Gracias.' : 'No se pudo enviar: ' + (j.error || r.status); if (r.ok) { SH.ultimo = Date.now(); LS.set('compartir', SH); } }
   catch (e) { $('#shMsg').textContent = 'No se pudo enviar: sin conexión con el servidor.'; }
 };
 $('#shDel').onclick = async () => {
   const car = curCar(), anon = SH.anon[car];
   SH.on = false; LS.set('compartir', SH); paintCfg();
-  if (!anon || !SH.ultimo || !(AI.cfg.url && AI.cfg.codigo)) { $('#shMsg').textContent = 'Consentimiento retirado. Desde este teléfono no se había enviado nada al servidor.'; return; }
-  try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos/' + anon, { method: 'DELETE', headers: { Authorization: 'Bearer ' + AI.cfg.codigo } }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Consentimiento retirado y datos borrados del servidor (' + (j.borrados || 0) + ' envíos).' : 'Consentimiento retirado, pero el servidor no pudo borrar: ' + (j.error || r.status) + '. Identificador: ' + anon; if (r.ok) { delete SH.anon[car]; LS.set('compartir', SH); } }
+  if (!anon || !SH.ultimo || !AI.cfg.url) { $('#shMsg').textContent = 'Consentimiento retirado. Desde este teléfono no se había enviado nada al servidor.'; return; }
+  try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos/' + anon, { method: 'DELETE', headers: AI.cfg.codigo ? { Authorization: 'Bearer ' + AI.cfg.codigo } : {} }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Consentimiento retirado y datos borrados del servidor (' + (j.borrados || 0) + ' envíos).' : 'Consentimiento retirado, pero el servidor no pudo borrar: ' + (j.error || r.status) + '. Identificador: ' + anon; if (r.ok) { delete SH.anon[car]; LS.set('compartir', SH); } }
   catch (e) { $('#shMsg').textContent = 'Consentimiento retirado, pero no hay conexión con el servidor para borrar lo enviado. Probá de nuevo con señal. Identificador: ' + anon; }
 };
 

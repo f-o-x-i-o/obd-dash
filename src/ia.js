@@ -6,6 +6,9 @@ const IA = (() => {
   const API = 'https://api.anthropic.com/v1/messages';
   const VERSION = '2026-10-21';
   const BETA = 'server-side-fallback-2026-07-01'; // si el modelo declina un pedido, la API lo reintenta en otro modelo
+  // Dirección del servidor de Foxio (server/). Con esto cargado, la IA funciona sin que el usuario configure nada.
+  // La clave de Anthropic vive en ese servidor, nunca acá. Vacío: la IA queda apagada hasta configurarla en Ajustes.
+  const SERVIDOR = '';
   const PROMPT_V = 'p1'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
 
   // ---- 1. Privacidad: nada que identifique al auto o a la persona sale del teléfono
@@ -149,13 +152,13 @@ const IA = (() => {
   }
 
   // ---- 5. Llamada. cfg: { modo: 'servidor' | 'clave' | 'no', url, codigo, clave }
-  const lista = (cfg) => !!cfg && ((cfg.modo === 'servidor' && !!cfg.url && !!cfg.codigo) || (cfg.modo === 'clave' && !!cfg.clave));
+  const lista = (cfg) => !!cfg && ((cfg.modo === 'servidor' && !!cfg.url) || (cfg.modo === 'clave' && !!cfg.clave));
   async function llamar(cfg, body, fetchFn) {
     if (!lista(cfg)) throw new Error('La IA no está configurada.');
     const f = fetchFn || fetch;
     const viaServidor = cfg.modo === 'servidor';
     const headers = viaServidor
-      ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.codigo }
+      ? Object.assign({ 'Content-Type': 'application/json' }, cfg.codigo ? { Authorization: 'Bearer ' + cfg.codigo } : {})
       : { 'Content-Type': 'application/json', 'x-api-key': cfg.clave, 'anthropic-version': VERSION, 'anthropic-beta': BETA, 'anthropic-dangerous-direct-browser-access': 'true' };
     let r;
     try { r = await f(viaServidor ? cfg.url.replace(/\/+$/, '') + '/ia' : API, { method: 'POST', headers, body: JSON.stringify(body) }); }
@@ -163,7 +166,7 @@ const IA = (() => {
     let j = null; try { j = await r.json(); } catch (e) {}
     if (!r.ok) {
       const det = j && j.error && (j.error.message || j.error) ? ' (' + String(j.error.message || j.error).slice(0, 120) + ')' : '';
-      throw new Error((r.status === 401 || r.status === 403 ? (viaServidor ? 'El servidor no aceptó el código de acceso' : 'La clave de la IA no es válida') : r.status === 429 ? 'Demasiados pedidos a la IA: probá en un rato' : r.status === 529 || r.status >= 500 ? 'La IA está ocupada: probá en un rato' : 'La IA respondió ' + r.status) + det);
+      throw new Error((r.status === 401 || r.status === 403 ? (viaServidor ? 'El servidor de IA no aceptó el pedido' : 'La clave de la IA no es válida') : r.status === 429 ? 'Se llegó al tope de pedidos a la IA por hoy' : r.status === 529 || r.status >= 500 ? 'La IA está ocupada: probá en un rato' : 'La IA respondió ' + r.status) + det);
     }
     return leer(j);
   }
@@ -195,6 +198,6 @@ const IA = (() => {
     return { ok: !motivos.length, motivos };
   }
 
-  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
+  return { MODELO, SERVIDOR, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
 })();
 if (typeof module !== 'undefined') module.exports = IA;

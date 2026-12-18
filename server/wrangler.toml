@@ -5,10 +5,11 @@ compatibility_date = "2026-11-01"
 [vars]
 ORIGENES = "https://f-o-x-i-o.github.io"
 MODELO = "claude-opus-5-5"
-TOPE_DIARIO = "200"
+TOPE_DIARIO = "40"      # pedidos por día por teléfono (o por código, si usás códigos)
+TOPE_GLOBAL = "500"     # pedidos por día entre todos: es el techo de gasto diario
 # DATOS_REPO = "f-o-x-i-o/obd-datos"   # repo privado donde caen los datos compartidos (opcional)
 
-# Tope diario por código de acceso (opcional): crear con `wrangler kv namespace create TOPES` y pegar el id
-# [[kv_namespaces]]
-# binding = "TOPES"
-# id = "..."
+# Topes diarios. Obligatorio si no usás códigos de acceso: `npx wrangler kv namespace create TOPES` y pegar acá el id que devuelve
+[[kv_namespaces]]
+binding = "TOPES"
+id = "PEGAR_ID"
