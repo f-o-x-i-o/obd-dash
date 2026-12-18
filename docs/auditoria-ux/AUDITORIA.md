@@ -78,3 +78,26 @@ Mediciones: texto con buen contraste (5,4:1 o más), pero bordes de campos y bot
 - Ajustes sigue siendo técnico; cuando la IA use el servidor de Foxio, la sección de IA puede plegarse bajo "Avanzado".
 - El lavado vencido sigue poniendo el círculo en amarillo. Con aviso cada 30 días puede cansar: decisión de Simon.
 - No hay tema claro para usar al sol.
+
+
+## Propuesta: el auto como personaje (18/12)
+
+Pedido de Simon: sacar la IA y el micrófono de la interfaz, que la app sea tradicional y al grano, y darle un aire más juguetón, con el auto como mascota. Esta primera versión toca sólo Inicio; el resto de la app no cambió todavía.
+
+Qué se hizo en Inicio:
+
+- El aviso ("Hay avisos para mirar" y la frase) pasó a ser un globo de texto que dice el auto: saluda según la hora y cuenta lo más importante. El globo se agranda con "Ver más".
+- El auto es un personaje dibujado para la app (faros como ojos, parrilla como boca). Tiene cuatro caras, una por estado, y el color de fondo sigue siendo el del semáforo. Respira y pestañea; si el teléfono pide menos movimiento, queda quieto.
+- En modo demostración, dentro del globo aparece el comentario del agente (ícono de robot) con un ejemplo inventado y marcado como tal. El agente real está en el issue 16.
+
+Criterios tomados de las fuentes:
+
+- [H] El juego va arriba de una base que ya funciona: "un producto sólo puede ser encantador si es usable" (NN/g, *A Theory of User Delight*, sobre la jerarquía de Aarron Walter). Por eso el personaje no agrega pasos ni tapa el botón principal.
+- [H] En una app con mascota virtual lo que más molesta es el exceso de cosas en la pantalla principal y que una acción no tenga respuesta visible (crítica de diseño de Finch, Pratt Institute, 2025). Por eso Inicio sigue teniendo un solo botón y el personaje reacciona al tocarlo.
+- [E] Un personaje que interrumpe o insiste cansa (el caso Clippy, citado en raw.studio). El auto no manda mensajes ni pide atención: habla sólo cuando abrís la app.
+- [E] No usar culpa: los textos dicen el hecho y qué hacer, sin retar. La cara triste aparece sólo con una falla del motor.
+- [?] No hay evidencia propia de que un personaje ayude a personas mayores con esta app. Falta probarlo con usuarios reales.
+
+Fuentes: https://www.nngroup.com/articles/theory-user-delight/ · https://ixd.prattsi.org/2025/09/design-critique-finch-ios-app-2/ · https://raw.studio/blog/how-mascots-improve-user-experience/ (sus cifras citan informes que no pude verificar; no se usaron).
+
+Capturas en `docs/auditoria-ux/sin-ia/`.

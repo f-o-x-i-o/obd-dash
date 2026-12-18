@@ -31,7 +31,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   // crear auto
   await pg.click('[data-q=auto]'); await pg.fill('#csName', 'Tiggo'); await pg.click('#csAdd'); await pg.waitForTimeout(300);
   ok((await txt('#hmFoot')).startsWith('Tiggo'), 'auto creado y activo');
-  ok((await pg.locator('#vHome button:visible').count()) <= 3 && await pg.locator('#hmFoot .sw').isVisible() && (await pg.locator('.conn button:visible').count()) === 0 && (await txt('#hmLead')).length < 130, 'Inicio limpio: un botón, una frase, el resto plegado');
+  ok((await pg.locator('#vHome button:visible').count()) <= 4 && await pg.locator('#hmFoot .sw').isVisible() && (await pg.locator('.conn button:visible').count()) === 0 && (await txt('#hmLead')).length < 130, 'Inicio limpio: un botón, una frase, el resto plegado');
 
   // registro a mano
   await pg.click('.tabs [data-view=reg]');
@@ -183,7 +183,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   ok(!/Inteligencia artificial|Claude|Anthropic/.test(await p2.locator('#dCfg').innerText()) && llamadas === 0, 'tradicional: Ajustes sin sección de IA y ninguna llamada a la IA');
   if (shots) await p2.screenshot({ path: path.join(shots, '22-ajustes-tradicional.png') });
   await p2.click('#dCfg [data-close]'); await p2.click('#hmFoot .sw'); await p2.waitForTimeout(1500); await p2.evaluate(() => scrollTo(0, 0));
-  ok(await p2.locator('#hmAg').isVisible() && /^¡/.test(await p2.locator('#hmAgB p').first().innerText()) && /Ejemplo inventado/.test(await p2.locator('#hmAg').innerText()), 'demostración: cuadro del agente con un comentario de ejemplo, marcado como inventado');
+  ok(await p2.locator('#hmAg').isVisible() && (await p2.locator('#hmAgB p').first().innerText()).length > 30 && /^¡/.test(await p2.locator('#hmLead').innerText()) && /Ejemplo inventado/.test(await p2.locator('#hmAg').innerText()), 'demostración: cuadro del agente con un comentario de ejemplo, marcado como inventado');
   if (shots) await p2.screenshot({ path: path.join(shots, '23-inicio-demo-agente.png') });
   await cx2.close();
   ok(errs.length === 0, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));

@@ -83,15 +83,24 @@ button.ghost{background:transparent}
 body:not([data-view=capo]) #bAll{display:none}
 .view{padding-bottom:110px}
 .ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.sem{display:grid;justify-items:center;text-align:center;gap:14px;margin:0;padding:clamp(36px,9vh,80px) 8px 28px}
-.sem .luz{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--edge);color:#0f1316}
-.sem .luz .ic{width:60px;height:60px;stroke-width:2.2}
+/* Inicio: el robot cuenta las novedades en un globo; el color del robot es el estado. El globo se agranda con Ver más. */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sem{display:grid;justify-items:center;margin:0;padding:clamp(18px,5vh,44px) 0 24px}
+.sem .luz{width:124px;height:124px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--edge);border:6px solid var(--bg);margin-bottom:-34px;position:relative;z-index:1}
+.sem .luz .pet{width:104px;height:104px}
 .sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
-.sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--ink);font-size:19px;line-height:1.4;max-width:26ch}
+.globo{width:100%;box-sizing:border-box;padding:44px 18px 0;border:1px solid var(--edge);border-radius:26px;background:var(--panel);text-align:start}
+.globo>p,#hmAgB p{margin:0 0 14px;color:var(--ink);font-size:19px;line-height:1.45}
+#hmAgB p.pie{font-size:14px;color:var(--mute)}
+.globo .cards .card{background:var(--bg)}
+#hmNom{margin:0 0 4px;font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}#hmNom:empty{display:none}
+#hmAgB p .ic{width:24px;height:24px;vertical-align:-5px;margin-right:8px;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){
+.pet .petC{animation:respira 4s ease-in-out infinite;transform-origin:48px 80px}.pet .petO{animation:pestanea 5.5s infinite;transform-origin:48px 56px}
+.luz.salto .pet{animation:salto .5s ease-out}
+@keyframes respira{0%,100%{transform:none}50%{transform:scale(1.03,.97)}}@keyframes pestanea{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes salto{0%,100%{transform:none}40%{transform:translateY(-12px)}70%{transform:translateY(0) scale(1.06,.94)}}
+}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
-.agente{margin:4px 0 22px;padding:16px 18px;border:1px solid var(--edge);border-radius:20px;background:var(--panel);text-align:start}
-#hmAg h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.agente h3 .ic{width:24px;height:24px}
-.agente p{margin:0 0 8px;font-size:16px;line-height:1.45;color:var(--ink)}.agente p b{color:var(--mute);font-weight:700}.agente p.pie{margin:10px 0 0;font-size:14px;color:var(--mute)}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
 #hmMore[open] summary{color:var(--ink)}#hmMore[open]{min-height:calc(100dvh - 96px)}
 .sw{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:2px;color:var(--ink);font-size:16px;cursor:pointer}
@@ -181,18 +190,22 @@ body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.f
 <div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastUndo" hidden>Deshacer</button></div>
 
 <section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
-  <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><h2 id="hmTit">Cargando…</h2><p id="hmLead"></p></div>
-  <div class="quick" id="hmQuick"></div>
-  <aside class="agente" id="hmAg" aria-labelledby="hmAgT" hidden>
-    <h3 id="hmAgT"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.500 13v1.500M14.500 13v1.500M2.500 13v3M21.500 13v3"/><circle cx="12" cy="3.500" r="1"/></svg>Agente</h3>
-    <div id="hmAgB"></div>
-  </aside>
+  <div class="sem" id="hmSem" data-e="gris">
+    <button class="luz" id="hmLuz" aria-label="Ver más o menos"></button>
+    <div class="globo">
+      <h2 id="hmTit" class="vh">Cargando…</h2>
+      <p id="hmNom"></p>
+      <p id="hmLead"></p>
+      <div id="hmAg" hidden><div id="hmAgB"></div></div>
   <details id="hmMore"><summary>Ver más</summary>
     <div class="txt" id="hmTxt"></div>
     <div class="cards" id="hmCards"></div>
     <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano.</p>
     <p class="hmFoot" id="hmFoot2"><button data-q="cfg">Ajustes</button></p>
   </details>
+    </div>
+  </div>
+  <div class="quick" id="hmQuick"></div>
   <p class="hmFoot" id="hmFoot"></p>
 </div></section>
 
