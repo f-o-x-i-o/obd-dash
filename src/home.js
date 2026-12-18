@@ -122,12 +122,15 @@ function paintHome(force) {
   $('#hmSem').dataset.e = sm.estado;
   $('#hmLuz').innerHTML = ic(sm.estado === 'verde' ? 'ok' : sm.estado === 'gris' ? 'q' : 'warn');
   $('#hmTit').textContent = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' }[sm.estado];
-  $('#hmSub').textContent = !car ? 'Elegí o creá tu auto para empezar.' : ctx.auto.nombre + (ctx.auto.modelo ? ' · ' + ctx.auto.modelo : '') + (ctx.auto.km ? ' · ' + (ctx.auto.km_estimado ? 'unos ' : '') + REG.miles(ctx.auto.km) + ' km' : '') + (ctx.conectado_ahora ? ' · conectado' : ctx.motor.leido ? ' · última conexión ' + hace(carLS('motor', {}).t) : '');
+  // Una sola frase: lo más importante. El resto está en "Ver más".
+  const av = sm.rojo.concat(sm.amarillo);
+  $('#hmLead').textContent = !car ? 'Elegí o creá tu auto para empezar.' : av.length ? av[0] + (av.length > 1 ? ' Y ' + (av.length - 1) + (av.length === 2 ? ' aviso más.' : ' avisos más.') : '') : sm.estado === 'gris' ? 'Conectá el adaptador y salí a andar.' : 'No quiere decir que esté sano: sólo que nada cambió.';
+  $('#hmFoot').innerHTML = (car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button> · ' : '') + '<button data-q="cfg">Ajustes</button>';
   const voto = cache && useIA ? cache.voto : 0;
   $('#hmTxt').innerHTML = (useIA ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
     (txt.que_hacer && txt.que_hacer.length ? '<ul>' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
-    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA con los datos de la app, ' + hace(cache.t) + '. Puede tener errores.' : IA.lista(AI.cfg) ? 'Texto fijo de la app.' : 'Texto fijo de la app (IA sin configurar).') + '</span>' +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : '') + '</span>' +
     (AI.busy ? '' : '<button data-hm="ia">' + (IA.lista(AI.cfg) ? (useIA ? 'Volver a escribir' : 'Explicámelo con IA') : 'Configurar IA') + '</button>') +
     (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
@@ -143,7 +146,7 @@ function paintHome(force) {
     card('venc', !v0 ? '' : v0.estado === 'vencido' ? 'err' : v0.estado === 'pronto' ? 'warn' : v0.estado === 'ok' ? 'ok' : '', 'llave', 'Próximo vencimiento', v0 ? v0.nombre : 'Nada cargado', v0 ? v0.texto.charAt(0).toUpperCase() + v0.texto.slice(1) + (v0.texto.endsWith('.') ? '' : '.') : 'Cargá el aceite, la VTV o el seguro y la app te avisa.') +
     card('gastos', '', 'plata', 'Gastos de este mes', pesos(g.mesActual), 'Últimos 6 meses: ' + pesos(g.total) + '.', bars(g.porMes.map((x) => x.total), 5)) +
     card('viajes', '', 'ruta', 'Viajes, 30 días', ctx.viajes_30_dias.cantidad + (ctx.viajes_30_dias.cantidad === 1 ? ' viaje' : ' viajes'), ctx.viajes_30_dias.km + ' km con la app conectada.', bars(dias, -1));
-  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Elegir o crear mi auto</button><button data-q="demo">Probar con simulador</button>' : quickHtml();
+  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Elegir o crear mi auto</button>' : '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
 }
 const quickHtml = () => '<button class="pri" data-q="voz">' + ic('mic') + 'Contar algo</button><button data-q="ticket">' + ic('cam') + 'Foto de un ticket</button><button data-q="tablero">' + ic('tablero') + 'Foto del tablero</button><button data-q="mano">' + ic('mas') + 'Cargar a mano</button>';
 $('#hmTxt').addEventListener('click', (ev) => {
@@ -163,11 +166,12 @@ function quick(ev) {
   const b = ev.target.closest('[data-q]'); if (!b) return;
   const q = b.dataset.q;
   if (q === 'auto') return openCars(false);
-  if (q === 'demo') return connect(true);
+  if (q === 'cfg') return openCfg();
   if (!curCar()) return openCars(false);
   if (q === 'voz') openVoz(); else if (q === 'mano') openRec(null); else pedirFoto(q);
 }
-$('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick);
+$('#hmSem').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; }); // tocar el semáforo abre el detalle
+$('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick); $('#hmFoot').addEventListener('click', quick);
 
 // ---- Registro
 function paintReg(force) {
@@ -277,6 +281,8 @@ $('#micBtn').onclick = () => {
   } catch (e) { rec0 = null; $('#vozMsg').textContent = 'No pude usar el micrófono: ' + e.message; }
 };
 $('#dVoz').addEventListener('close', micStop);
+$('#vozTicket').onclick = () => { $('#dVoz').close(); pedirFoto('ticket'); };
+$('#vozTab').onclick = () => { $('#dVoz').close(); pedirFoto('tablero'); };
 $('#vozMan').onclick = () => { const t = $('#vozTxt').value.trim(); $('#dVoz').close(); openRec({ tipo: 'otro', fecha: hoyIso(), nota: t }); };
 $('#vozGo').onclick = async () => {
   micStop(); const t = $('#vozTxt').value.trim(); if (!t) { $('#vozMsg').textContent = 'Decí o escribí algo primero.'; return; }

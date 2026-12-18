@@ -27,7 +27,8 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
 
   // crear auto
   await pg.click('[data-q=auto]'); await pg.fill('#csName', 'Tiggo'); await pg.click('#csAdd'); await pg.waitForTimeout(300);
-  ok((await txt('#hmSub')).startsWith('Tiggo'), 'auto creado y activo');
+  ok((await txt('#hmFoot')).startsWith('Tiggo'), 'auto creado y activo');
+  ok((await pg.locator('#vHome button:visible').count()) <= 3 && (await pg.locator('.conn button:visible').count()) === 1 && (await txt('#hmLead')).length < 90, 'Inicio limpio: un botón, una frase, el resto plegado');
 
   // registro a mano
   await pg.click('.tabs [data-view=reg]');
@@ -82,7 +83,8 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
 
   // Inicio: amarillo por VTV vencida; resumen con IA; veto
   await pg.click('.tabs [data-view=home]'); await pg.waitForTimeout(300);
-  ok((await pg.locator('#hmSem').getAttribute('data-e')) === 'amarillo' && /VTV/.test(await txt('#hmTxt')), 'Inicio amarillo con texto fijo que nombra la VTV');
+  ok((await pg.locator('#hmSem').getAttribute('data-e')) === 'amarillo' && /VTV/.test(await txt('#hmLead')), 'Inicio amarillo: la frase nombra la VTV');
+  await shot('05a-inicio-limpio'); await pg.click('#hmMore summary');
   iaReply = () => ({ titular: 'La VTV está vencida', parrafos: ['Tenés la VTV vencida. Del motor la app todavía no sabe nada porque no se conectó.'], que_hacer: ['Sacá turno para la VTV.'], hipotesis: [] });
   await pg.click('[data-hm=ia]'); await pg.waitForTimeout(600);
   ok(/Sacá turno/.test(await txt('#hmTxt')) && /Escrito por IA/.test(await txt('#hmTxt')), 'resumen escrito por IA');
@@ -98,7 +100,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await shot('06-inicio-rojo');
 
   // compartir: apagado por defecto; paquete sin identificadores
-  await pg.click('#bCfg');
+  await pg.click('#hmFoot [data-q=cfg]');
   ok(!(await pg.locator('#shOn').isChecked()) && await pg.locator('#shOpts').isHidden(), 'compartir datos arranca apagado');
   await pg.check('#shOn'); const pk = await pg.evaluate(() => __obd.paquete());
   ok(/^[a-z0-9]{24}$/.test(pk.anon) && pk.registro.length >= 5 && !('lugar' in pk.registro[0]) && !JSON.stringify(pk).includes('Lubricentro') && !JSON.stringify(pk).includes('tiggo'), 'paquete anónimo: sin lugar, notas ni nombre del auto');
@@ -111,7 +113,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   ok(await pg.locator('#bHealth').isVisible(), 'Salud del auto accesible desde Bajo el capó');
   await shot('07-capo');
   await pg.click('.tabs [data-view=home]'); await pg.waitForTimeout(2500);
-  ok(/Simulador/.test(await txt('#hmSub')), 'con el simulador conectado, Inicio muestra el simulador');
+  ok(/Simulador/.test(await txt('#hmFoot')), 'con el simulador conectado, Inicio muestra el simulador');
   const rr = await pg.evaluate(() => __obd.runOp({ op: 'inicio' }).then((r) => r.ok && !!r.semaforo));
   ok(rr, 'puente: operación inicio');
   ok(errs.length === 0, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
