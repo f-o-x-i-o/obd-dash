@@ -58,8 +58,8 @@ button.ghost{background:transparent}
     <button id="bConn" class="pri">Conectar adaptador</button>
     <button id="bAll" class="ghost" title="Muestra todos los dispositivos Bluetooth, por si el adaptador tiene otro nombre">Ver todos</button>
     <button id="bDemo" class="ghost">Probar con simulador</button>
-    <button id="bHealth" class="ghost">Salud del auto</button>
     <button id="bCarSel" class="ghost">Auto: —</button>
+    <button id="bCfg" class="ghost">Ajustes</button>
     <button id="bDisc" hidden>Desconectar</button>
   </div>
 </div></header>
@@ -71,9 +71,89 @@ button.ghost{background:transparent}
 .al>div{flex:1}.al b{display:block;font:600 18px/1.2 var(--num)}.al span{display:block;font-size:14px}
 .al button{min-height:40px;background:transparent;border-color:currentColor;color:inherit;flex:none}
 </style>
-<div id="alerts" role="alert" hidden></div>
 <p id="st" role="status">Cargando…</p>
 <div id="claudeBusy" hidden>Claude está usando el adaptador…</div>
+
+<style>
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.tabs button{flex:1;border:0;border-radius:0;background:none;min-height:48px;padding:0 6px;color:var(--mute);font:600 17px var(--num);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+body:not([data-view=capo]) #bAll{display:none}
+.view{padding-bottom:40px}
+.ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sem{display:flex;gap:16px;align-items:center;margin:18px 0 6px;padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.sem .luz{width:58px;height:58px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--line);color:#0f1316}
+.sem .luz .ic{width:34px;height:34px;stroke-width:2.2}
+.sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
+.sem[data-e=rojo]{border-color:#7a2a2a}.sem[data-e=amarillo]{border-color:#6b5320}
+.sem h2{margin:0;font:700 clamp(24px,6vw,32px)/1.1 var(--num)}.sem p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.txt{margin:14px 0;font-size:17px;line-height:1.55}
+.txt h3{margin:0 0 6px;font:600 20px/1.2 var(--num)}
+.txt p{margin:0 0 10px}.txt ul{margin:0 0 10px;padding-left:20px}.txt li{margin:4px 0}
+.txt .hip{border-left:3px solid var(--warn);padding:6px 12px;background:var(--panel);border-radius:0 10px 10px 0;font-size:15px;margin:0 0 10px}
+.txt .src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:13px}
+.txt .src button{min-height:36px;padding:0 12px;font-size:14px}.txt .src button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px;margin:14px 0}
+.card{text-align:start;display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:122px;height:auto}
+.card .hd{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.card b{font:600 22px/1.15 var(--num);overflow-wrap:anywhere}.card small{color:var(--mute);font-size:13px;line-height:1.3}
+.card[data-s=ok] .ic{color:var(--ok)}.card[data-s=warn] .ic{color:var(--warn)}.card[data-s=err] .ic{color:var(--err)}
+.card svg.bars{width:100%;height:30px;margin-top:2px}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.quick button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:56px;font-weight:600}
+.due{list-style:none;padding:0;margin:0}.due li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.due li>div{flex:1 1 200px}.due .dot{width:12px;height:12px;border-radius:50%;background:var(--ok);flex:none}
+.due li[data-e=pronto] .dot{background:var(--warn)}.due li[data-e=vencido] .dot{background:var(--err)}.due li[data-e="sin registro"] .dot{background:var(--line)}
+.due button{min-height:38px;padding:0 12px;font-size:14px}
+.rub{display:grid;grid-template-columns:minmax(90px,auto) 1fr auto;gap:6px 10px;align-items:center;font-size:15px;margin:8px 0}
+.rub i{display:block;height:10px;border-radius:5px;background:var(--acc);min-width:2px}
+.chart{width:100%;height:150px;display:block}
+.view h3{font:600 20px/1.2 var(--num);margin:22px 0 8px}
+.tot{display:flex;flex-wrap:wrap;gap:6px 26px;margin:6px 0}.tot div b{display:block;font:700 28px/1.1 var(--num)}.tot div span{color:var(--mute);font-size:14px}
+.form textarea{min-height:96px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+.form input[type=date],.form input[type=url]{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
+.form .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dud{background:#40300c;color:#ffecc0;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}
+.dud ul{margin:4px 0 0;padding-left:18px}
+#recFoto img{max-width:100%;max-height:220px;border-radius:10px;display:block}
+.ivs{display:grid;grid-template-columns:1fr 84px 84px auto;gap:6px 8px;align-items:center;font-size:14px}
+.ivs input[type=number]{min-height:40px;width:100%;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ivs input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.form .rad{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:16px}.form .rad input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc)}
+#micBtn[aria-pressed=true]{border-color:var(--err);color:var(--err)}
+</style>
+<nav class="tabs" role="tablist" aria-label="Secciones">
+  <button role="tab" data-view="home" aria-selected="true">Inicio</button>
+  <button role="tab" data-view="reg" aria-selected="false">Registro</button>
+  <button role="tab" data-view="capo" aria-selected="false">Bajo el capó</button>
+</nav>
+
+<section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
+  <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><div><h2 id="hmTit">Cargando…</h2><p id="hmSub"></p></div></div>
+  <div class="txt" id="hmTxt"></div>
+  <div class="cards" id="hmCards"></div>
+  <div class="quick" id="hmQuick"></div>
+  <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano. Los detalles técnicos están en Bajo el capó.</p>
+</div></section>
+
+<section class="view" id="vReg" aria-label="Registro" hidden><div class="wrap">
+  <p class="note" id="rgCar" style="margin-top:16px"></p>
+  <div class="quick" id="rgQuick"></div>
+  <p class="note" id="rgMsg" role="status"></p>
+  <h3>Vencimientos y avisos</h3>
+  <ul class="due" id="rgDue"></ul>
+  <div class="row" style="margin-top:10px"><button class="ghost" id="rgIv">Cada cuánto avisar</button></div>
+  <h3>Gastos</h3>
+  <div class="tot" id="rgTot"></div>
+  <div id="rgChart"></div>
+  <div id="rgRub"></div>
+  <h3>Historial</h3>
+  <div class="tools"><label>Mostrar <select id="rgFil" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Trámites e impuestos</option><option value="gasto">Gastos de uso</option><option value="dato">Lecturas del odómetro</option></select></label><button class="ghost" id="rgCsv">Exportar CSV</button></div>
+  <div id="rgList"></div>
+</div></section>
+
+<div class="view" id="vCapo" hidden>
+<div id="alerts" role="alert" hidden></div>
 
 <style>
 .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
@@ -100,6 +180,7 @@ body[data-conn="0"] .big .num{color:var(--line)}
   <div class="tools">
     <input id="q" type="search" placeholder="Buscar dato (ej. temperatura, 0C, sondas)" aria-label="Buscar dato">
     <label><input id="only" type="checkbox"> Sólo los que informa el auto</label>
+    <button id="bHealth">Salud del auto</button>
     <button id="bCodes">Códigos de falla</button>
     <button id="bLogs">Registros</button>
     <button id="bCsv">Exportar CSV</button>
@@ -137,6 +218,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--mute);font-size:14px;pa
 <footer class="wrap foot">
   Funciona en Chrome para Android y en Chrome o Edge de computadora, con adaptadores ELM327 Bluetooth BLE. Safari y el iPhone no tienen Web Bluetooth. La app sólo lee datos: no borra códigos ni modifica el auto, salvo que lo habilites en el puente.
 </footer>
+</div>
 
 <style>
 dialog{width:min(760px,100% - 24px);max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0}
@@ -267,6 +349,86 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
     </div>
   </div>
 </dialog>
+
+<dialog id="dRec">
+  <div class="dh"><h2 id="recTit">Nueva entrada</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note" id="recIntro"></p>
+    <div class="dud" id="recDud" hidden></div>
+    <div class="form">
+      <label>Qué fue<select id="recTipo"></select></label>
+      <div class="two"><label>Fecha<input type="date" id="recFecha"></label><label>Kilometraje del auto<input type="text" id="recKm" inputmode="numeric" autocomplete="off"></label></div>
+      <div class="two"><label>Costo en pesos<input type="text" id="recCosto" inputmode="decimal" autocomplete="off"></label><label id="recLitL">Litros<input type="text" id="recLitros" inputmode="decimal" autocomplete="off"></label></div>
+      <label>Dónde<input type="text" id="recLugar" autocomplete="off"></label>
+      <label>Detalle<input type="text" id="recNota" autocomplete="off"></label>
+      <div class="two" id="recProx"><label>Próxima vez a los (km)<input type="text" id="recPKm" inputmode="numeric" autocomplete="off"></label><label>Próxima vez el<input type="date" id="recPFecha"></label></div>
+      <p class="note" id="recPNote"></p>
+      <label class="chk" id="recRstL"><input type="checkbox" id="recRst"> Reiniciar la referencia de Salud del auto (lo normal del auto puede haber cambiado)</label>
+      <div id="recFoto"></div>
+      <p class="note" id="recErr" role="alert"></p>
+      <div class="row"><button class="pri" id="recSave">Guardar</button><button class="ghost" id="recSkip" hidden>Descartar esta</button><button class="ghost" id="recDel" hidden>Borrar</button></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dVoz">
+  <div class="dh"><h2>Contale a la app</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note">Decí o escribí lo que hiciste o pagaste. Por ejemplo: "hoy cambié el aceite en el lubricentro, 85 mil pesos, con 75.300 km" o "cargué 40 litros por 60 mil".</p>
+    <div class="form">
+      <textarea id="vozTxt" aria-label="Lo que hiciste o pagaste"></textarea>
+      <div class="row"><button id="micBtn" aria-pressed="false">Hablar</button><button class="pri" id="vozGo">Interpretar</button><button class="ghost" id="vozMan">Cargar a mano</button></div>
+      <p class="note" id="vozMsg" role="status"></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dIv">
+  <div class="dh"><h2>Cada cuánto avisar</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note">Los valores de arranque son típicos, no los de tu auto: mirá el manual o preguntale a tu mecánico y ajustalos. Si una entrada trae su propio vencimiento (por ejemplo, el ticket del lubricentro), manda ese. Los cambios valen para las entradas nuevas.</p>
+    <div class="ivs" id="ivList"></div>
+  </div>
+</dialog>
+
+<dialog id="dCfg">
+  <div class="dh"><h2>Ajustes</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <h3>Inteligencia artificial</h3>
+    <p class="note">La IA (Claude) escribe el resumen de Inicio y lee lo que le dictás y las fotos de tickets y del tablero. Sin IA la app funciona igual, con textos fijos y carga a mano.</p>
+    <div class="form">
+      <label class="rad"><input type="radio" name="iaModo" value="no"> Sin IA</label>
+      <label class="rad"><input type="radio" name="iaModo" value="servidor"> Servidor de Foxio: la clave vive en el servidor, vos ponés un código de acceso</label>
+      <label class="rad"><input type="radio" name="iaModo" value="clave"> Clave propia de Anthropic: queda guardada sólo en este teléfono</label>
+      <div id="iaSrv" class="form"><label>Dirección del servidor<input type="url" id="iaUrl" placeholder="https://foxio-ia.….workers.dev" autocomplete="off"></label><label>Código de acceso<input type="password" id="iaCod" autocomplete="off"></label></div>
+      <div id="iaKey" class="form"><label>Clave de la API (empieza con sk-ant-)<input type="password" id="iaClave" autocomplete="off"></label><p class="note">Se crea en console.anthropic.com. Cualquiera que use este teléfono desbloqueado podría leerla: poné un límite de gasto en esa cuenta.</p></div>
+      <label class="chk"><input type="checkbox" id="iaAuto"> Actualizar el resumen sola después de cada viaje</label>
+      <div class="row"><button class="pri" id="iaSave">Guardar</button><button class="ghost" id="iaTest">Probar</button><button class="ghost" id="iaVer">Ver qué se manda</button><button class="ghost" id="iaForget">Olvidar clave y código</button></div>
+      <p class="note" id="iaMsg" role="status"></p>
+      <pre class="log" id="iaPre" hidden></pre>
+    </div>
+    <p class="note"><b>Qué se manda a la IA.</b> El estado que ves en Inicio: marca, modelo, año y km si los cargaste, códigos de falla, estados de Salud del auto, vencimientos, total de gastos y cantidad de viajes. Al dictar, el texto; al sacar una foto, la foto. <b>Nunca</b> el VIN ni la ubicación. Las fotos de tickets pueden tener tu nombre o la patente: revisalas antes de mandarlas.</p>
+    <p class="note"><b>Qué no está validado.</b> La lectura de tickets y tableros por foto depende de la foto y del formato de cada comercio: por eso siempre te muestra lo que entendió antes de guardar. Los textos de la IA pasan una revisión automática que descarta plazos de falla y frases como "está sano", pero pueden tener errores.</p>
+
+    <h3>Ayudar a mejorar la app</h3>
+    <p class="note">Hoy los métodos de la app se calibraron con datos públicos, que no alcanzan para medir con cuánta anticipación avisa. Si compartís los datos de tu auto (no los tuyos), se puede medir y mejorar. Es opcional, está apagado y lo podés retirar cuando quieras; la app funciona igual.</p>
+    <div class="form">
+      <label class="chk"><input type="checkbox" id="shOn"> Acepto compartir datos de este auto para mejorar la app</label>
+      <div id="shOpts" class="form">
+        <label class="chk"><input type="checkbox" id="shViajes"> Resúmenes por viaje, avisos y códigos de falla</label>
+        <label class="chk"><input type="checkbox" id="shReg"> Registro de mantenimiento (tipo, fecha, km y costo; sin lugar, detalle ni fotos)</label>
+        <label class="chk"><input type="checkbox" id="shOp"> Mis opiniones sobre los textos y los avisos</label>
+        <div class="row"><button id="shSend">Enviar ahora</button><button class="ghost" id="shVer">Ver el paquete</button><button class="ghost" id="shDel">Retirar y pedir que se borre</button></div>
+      </div>
+      <p class="note" id="shMsg" role="status"></p>
+      <pre class="log" id="shPre" hidden></pre>
+    </div>
+    <p class="note">No se comparten el VIN, la ubicación, el acelerómetro crudo, las fotos ni los textos libres. El auto viaja con un identificador al azar. Los datos sirven para proponer mejoras; cada mejora la revisa y la aprueba una persona antes de publicarse. Falta revisar el encuadre legal (Ley 25.326) antes de abrirlo a más usuarios.</p>
+  </div>
+</dialog>
+
+<dialog id="dBusy"><div class="db" style="padding-top:20px"><p id="busyTxt" role="status">Trabajando…</p></div></dialog>
+<input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
 
 <dialog id="dCodes">
   <div class="dh"><h2>Códigos de falla</h2><button data-close>Cerrar</button></div>
@@ -1058,6 +1220,363 @@ const SALUD = (() => {
 
 </script>
 <script>
+// Registro del auto: mantenimiento, trámites y gastos. Lógica pura, sin interfaz (pruebas: node src/test_reg.js).
+// Los intervalos por defecto son valores típicos para arrancar: cada auto y cada uso son distintos, se ajustan en la app.
+const REG = (() => {
+  const DAY = 86400000;
+  // grupo: mant (mantenimiento), tramite (papeles e impuestos), gasto (uso diario)
+  const TIPOS = {
+    aceite: { n: 'Cambio de aceite', grupo: 'mant', cadaKm: 10000, cadaDias: 365 },
+    service: { n: 'Service', grupo: 'mant', cadaKm: 10000, cadaDias: 365 },
+    filtros: { n: 'Filtros', grupo: 'mant' },
+    bateria: { n: 'Batería', grupo: 'mant', cadaDias: 1460 },
+    gomas: { n: 'Cubiertas', grupo: 'mant', cadaKm: 50000 },
+    frenos: { n: 'Frenos', grupo: 'mant' },
+    distribucion: { n: 'Correa de distribución', grupo: 'mant', cadaKm: 60000, cadaDias: 1825 },
+    reparacion: { n: 'Reparación', grupo: 'mant' },
+    lavado: { n: 'Lavado', grupo: 'mant', cadaDias: 30 },
+    vtv: { n: 'VTV', grupo: 'tramite', cadaDias: 365 },
+    seguro: { n: 'Seguro', grupo: 'tramite' },
+    patente: { n: 'Patente (ARBA)', grupo: 'tramite' },
+    multa: { n: 'Multa', grupo: 'tramite' },
+    combustible: { n: 'Combustible', grupo: 'gasto' },
+    peaje: { n: 'Peaje o estacionamiento', grupo: 'gasto' },
+    accesorios: { n: 'Accesorios y repuestos menores', grupo: 'gasto' },
+    odometro: { n: 'Lectura del odómetro', grupo: 'dato' },
+    otro: { n: 'Otro', grupo: 'gasto' }
+  };
+  const KEYS = Object.keys(TIPOS);
+  // Tipos que reinician la referencia de Salud del auto (lo normal del auto puede haber cambiado)
+  const REINICIA = new Set(['service', 'reparacion', 'distribucion']);
+
+  const iso = (d) => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+  const isIso = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T12:00:00'));
+  const ms = (s) => Date.parse(s + 'T12:00:00');
+  const addDays = (s, n) => iso(ms(s) + n * DAY);
+  // Acepta números, "45.000" (miles a la argentina), "12,5" y "12.5"
+  const num = (v) => {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    let s = String(v).replace(/[^\d.,-]/g, '');
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const x = parseFloat(s); return Number.isFinite(x) ? x : null;
+  };
+
+  // Intervalo vigente de un tipo: lo que eligió el usuario para ese auto, o el típico
+  function intervalo(tipo, cfg) {
+    const t = TIPOS[tipo] || {}, c = (cfg && cfg[tipo]) || {};
+    return { km: c.km !== undefined ? c.km : t.cadaKm || null, dias: c.dias !== undefined ? c.dias : t.cadaDias || null, avisar: c.avisar !== undefined ? !!c.avisar : true };
+  }
+
+  // Deja una entrada lista para guardar. Devuelve { rec, errores, dudas }.
+  function normalizar(raw, hoy, cfg) {
+    const errores = [], dudas = [];
+    const r = raw || {};
+    let tipo = String(r.tipo || '').toLowerCase().trim();
+    if (!TIPOS[tipo]) { if (tipo) dudas.push('No reconozco el tipo "' + tipo + '": lo dejé como Otro.'); tipo = 'otro'; }
+    let fecha = r.fecha;
+    if (!isIso(fecha)) { if (fecha) dudas.push('No entendí la fecha: puse la de hoy.'); fecha = hoy; }
+    if (ms(fecha) > ms(hoy) + DAY) errores.push('La fecha está en el futuro.');
+    let km = num(r.km);
+    if (km != null && (km < 0 || km > 2000000)) { errores.push('El kilometraje no parece válido.'); km = null; }
+    if (km != null) km = Math.round(km);
+    let costo = num(r.costo);
+    if (costo != null && costo < 0) { errores.push('El costo no puede ser negativo.'); costo = null; }
+    let litros = num(r.litros);
+    if (litros != null && (litros <= 0 || litros > 300)) { dudas.push('Los litros no parecen válidos: los saqué.'); litros = null; }
+    if (tipo === 'odometro' && km == null) errores.push('Falta el kilometraje.');
+    const iv = intervalo(tipo, cfg);
+    let proxKm = num(r.proxKm), proxFecha = isIso(r.proxFecha) ? r.proxFecha : null, proxAuto = false;
+    if (proxKm != null && km != null && proxKm <= km) { dudas.push('El próximo cambio en km es menor que el km actual: lo saqué.'); proxKm = null; }
+    if (proxFecha && ms(proxFecha) <= ms(fecha)) { dudas.push('El próximo vencimiento es anterior a la fecha: lo saqué.'); proxFecha = null; }
+    if (proxKm == null && proxFecha == null) {
+      if (iv.km && km != null) { proxKm = km + iv.km; proxAuto = true; }
+      if (iv.dias) { proxFecha = addDays(fecha, iv.dias); proxAuto = true; }
+    }
+    const rec = {
+      id: r.id || 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      tipo, fecha, km, costo, litros,
+      lugar: String(r.lugar || '').trim().slice(0, 80), nota: String(r.nota || '').trim().slice(0, 300),
+      proxKm: proxKm != null ? Math.round(proxKm) : null, proxFecha, proxAuto,
+      origen: ['voz', 'foto', 'texto'].includes(r.origen) ? r.origen : 'manual', foto: r.foto || null
+    };
+    return { rec, errores, dudas };
+  }
+
+  // Kilometraje actual. lecturas: [{t, km}] (odómetro, entradas con km, OBD). viajes: [{t, km}] recorridos medidos por la app.
+  // Sin odómetro por OBD es una estimación por abajo: la app sólo suma los viajes en los que estuvo conectada.
+  function kmActual(lecturas, viajes) {
+    const l = (lecturas || []).filter((x) => x && Number.isFinite(x.km) && Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+    if (!l.length) return null;
+    const base = l[l.length - 1];
+    const extra = (viajes || []).filter((v) => v && v.t > base.t && Number.isFinite(v.km)).reduce((s, v) => s + v.km, 0);
+    return { km: Math.round(base.km + extra), base: base.km, desde: base.t, sumado: Math.round(extra), estimado: extra > 0 };
+  }
+
+  // Vencimientos: por cada tipo, manda la última entrada. estado: vencido, pronto, ok.
+  function vencimientos(recs, cfg, hoy, kmNow) {
+    const out = [], last = {};
+    for (const r of recs || []) { if (!last[r.tipo] || r.fecha > last[r.tipo].fecha || (r.fecha === last[r.tipo].fecha && (r.km || 0) > (last[r.tipo].km || 0))) last[r.tipo] = r; }
+    for (const tipo of KEYS) {
+      const r = last[tipo], iv = intervalo(tipo, cfg);
+      if (!iv.avisar) continue;
+      if (!r) {
+        if (tipo === 'lavado' && iv.dias) out.push({ tipo, nombre: TIPOS[tipo].n, estado: 'sin registro', texto: 'Todavía no registraste un lavado.', dias: null, km: null, orden: 9e6 });
+        continue;
+      }
+      if (r.proxKm == null && r.proxFecha == null) continue;
+      const dias = r.proxFecha ? Math.round((ms(r.proxFecha) - ms(hoy)) / DAY) : null;
+      const km = r.proxKm != null && kmNow != null ? r.proxKm - kmNow : null;
+      const cercaD = tipo === 'lavado' ? 3 : 30, cercaK = 1000;
+      let estado = 'ok';
+      if ((dias != null && dias < 0) || (km != null && km < 0)) estado = 'vencido';
+      else if ((dias != null && dias <= cercaD) || (km != null && km <= cercaK)) estado = 'pronto';
+      const partes = [];
+      if (dias != null) partes.push(dias < 0 ? 'venció hace ' + plural(-dias, 'día') : dias === 0 ? 'vence hoy' : 'en ' + plural(dias, 'día'));
+      if (km != null) partes.push(km < 0 ? 'pasado por ' + miles(-km) + ' km' : 'en ' + miles(km) + ' km');
+      else if (r.proxKm != null) partes.push('a los ' + miles(r.proxKm) + ' km (no sé el km actual)');
+      out.push({ tipo, nombre: TIPOS[tipo].n, estado, dias, km, proxFecha: r.proxFecha, proxKm: r.proxKm, ultimo: r.fecha, texto: partes.join(' o '), orden: estado === 'vencido' ? -1e6 + (dias || 0) : dias != null ? dias : km != null ? km / 40 : 9e5 });
+    }
+    return out.sort((a, b) => a.orden - b.orden);
+  }
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const miles = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  // Gastos: total, por rubro y por mes (los últimos `meses`, terminando en el mes de hoy)
+  function gastos(recs, hoy, meses = 12) {
+    const fin = hoy.slice(0, 7), keys = [];
+    let [y, m] = fin.split('-').map(Number);
+    for (let i = 0; i < meses; i++) { keys.unshift(y + '-' + String(m).padStart(2, '0')); m--; if (!m) { m = 12; y--; } }
+    const porMes = keys.map((k) => ({ mes: k, total: 0 })), idx = new Map(keys.map((k, i) => [k, i])), porTipo = {};
+    let total = 0, litros = 0;
+    for (const r of recs || []) {
+      if (!(r.costo > 0)) continue;
+      const i = idx.get(r.fecha.slice(0, 7)); if (i == null) continue;
+      porMes[i].total += r.costo; total += r.costo; porTipo[r.tipo] = (porTipo[r.tipo] || 0) + r.costo;
+      if (r.tipo === 'combustible' && r.litros) litros += r.litros;
+    }
+    const rubros = Object.entries(porTipo).map(([tipo, v]) => ({ tipo, nombre: TIPOS[tipo] ? TIPOS[tipo].n : tipo, total: v })).sort((a, b) => b.total - a.total);
+    return { total, mesActual: porMes[porMes.length - 1].total, porMes, rubros, litros };
+  }
+
+  function toCSV(recs) {
+    const q = (v) => { const s = v == null ? '' : String(v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = ['fecha', 'tipo', 'km', 'costo', 'litros', 'lugar', 'nota', 'proximo_km', 'proximo_fecha', 'origen'];
+    const rows = (recs || []).slice().sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0)).map((r) => [r.fecha, TIPOS[r.tipo] ? TIPOS[r.tipo].n : r.tipo, r.km, r.costo, r.litros, r.lugar, r.nota, r.proxKm, r.proxFecha, r.origen].map(q).join(','));
+    return [head.join(',')].concat(rows).join('\n');
+  }
+
+  // Lecturas de km que salen del propio registro
+  const lecturas = (recs) => (recs || []).filter((r) => r.km != null).map((r) => ({ t: ms(r.fecha), km: r.km }));
+
+  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
+})();
+
+
+</script>
+<script>
+// IA de Foxio: qué se le manda a Claude, qué se le pide y cómo se revisa lo que contesta.
+// Lógica pura salvo llamar(), que recibe fetch (pruebas: node src/test_ia.js).
+// Regla de la casa: la IA explica lo que la app ya sabe. No diagnostica, no da plazos de falla y no dice que el auto está sano.
+const IA = (() => {
+  const MODELO = 'claude-opus-5-5';
+  const API = 'https://api.anthropic.com/v1/messages';
+  const VERSION = '2026-10-21';
+  const BETA = 'server-side-fallback-2026-07-01'; // si el modelo declina un pedido, la API lo reintenta en otro modelo
+  const PROMPT_V = 'p1'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
+
+  // ---- 1. Privacidad: nada que identifique al auto o a la persona sale del teléfono
+  const VIN = /\b[A-HJ-NPR-Z0-9]{17}\b/g;
+  const PROHIBIDAS = new Set(['vin', 'lat', 'lon', 'lng', 'latitud', 'longitud', 'gps', 'posicion', 'patente', 'dominio', 'token', 'clave']);
+  function limpiar(x) {
+    if (typeof x === 'string') return x.replace(VIN, '[vin]');
+    if (Array.isArray(x)) return x.map(limpiar);
+    if (x && typeof x === 'object') { const o = {}; for (const k in x) { if (!PROHIBIDAS.has(k.toLowerCase())) o[k] = limpiar(x[k]); } return o; }
+    return x;
+  }
+
+  // ---- 2. Viaje: distancia, golpes, frenadas y cruces entre códigos nuevos, acelerómetro y velocidad
+  // rows: filas del registro {t, p, v}. p es el PID en hexadecimal, 'ACC', 'GPS' o 'DTC'.
+  // Los umbrales de golpe y frenada son de sentido común y NO están validados con datos.
+  const GOLPE = 6, FRENADA = 3.5; // m/s²
+  function viaje(rows) {
+    const vel = [], acc = [], dtc = [];
+    for (const r of rows || []) {
+      if (r.p === '0D' || r.p === 13) { if (typeof r.v === 'number') vel.push([r.t, r.v]); }
+      else if (r.p === 'ACC') { const a = String(r.v).split(' ').map(Number); if (a.length >= 6) acc.push([r.t, Math.hypot(a[3], a[4], a[5])]); }
+      else if (r.p === 'DTC') dtc.push([r.t, String(r.v)]);
+    }
+    vel.sort((a, b) => a[0] - b[0]); acc.sort((a, b) => a[0] - b[0]); dtc.sort((a, b) => a[0] - b[0]);
+    let km = 0, frenadas = 0, enFrenada = false;
+    for (let i = 1; i < vel.length; i++) {
+      const dt = (vel[i][0] - vel[i - 1][0]) / 1000;
+      if (dt <= 0 || dt > 5) { enFrenada = false; continue; }
+      km += ((vel[i][1] + vel[i - 1][1]) / 2) * dt / 3600;
+      const dec = (vel[i - 1][1] - vel[i][1]) / 3.6 / dt;
+      if (dec > FRENADA && dt >= 0.5) { if (!enFrenada) frenadas++; enFrenada = true; } else enFrenada = false;
+    }
+    const golpes = []; // un golpe por segundo como mucho
+    for (const [t, m] of acc) { if (m > GOLPE && (!golpes.length || t - golpes[golpes.length - 1] > 1000)) golpes.push(t); }
+    const velEn = (t) => { let b = null; for (const p of vel) { if (Math.abs(p[0] - t) <= 5000 && (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t))) b = p; } return b ? b[1] : null; };
+    // Códigos que aparecen durante el viaje (no los que ya estaban al conectar)
+    const cruces = [];
+    let prev = dtc.length ? new Set(dtc[0][1].split(',').filter(Boolean)) : new Set();
+    for (let i = 1; i < dtc.length; i++) {
+      const cur = new Set(dtc[i][1].split(',').filter(Boolean)), t = dtc[i][0], tPrev = dtc[i - 1][0];
+      for (const c of cur) {
+        if (prev.has(c)) continue;
+        // la app relee los códigos cada tanto: el código apareció entre tPrev y t
+        const g = golpes.filter((x) => x >= tPrev - 30000 && x <= t);
+        const v = velEn(t);
+        cruces.push({ t, codigo: c, golpe: g.length > 0, golpes: g.length, velocidad: v, siguio: v != null ? v > 5 : null, ventana_s: Math.round((t - tPrev) / 1000) });
+      }
+      prev = cur;
+    }
+    const t0 = vel.length ? vel[0][0] : null, t1 = vel.length ? vel[vel.length - 1][0] : null;
+    return { km: +km.toFixed(2), min: t0 != null ? +((t1 - t0) / 60000).toFixed(1) : 0, golpes: golpes.length, frenadas, conAcc: acc.length > 0, cruces };
+  }
+  // Texto de un cruce: siempre hipótesis
+  function textoCruce(c, textoCodigo) {
+    const cod = c.codigo + (textoCodigo ? ' (' + textoCodigo + ')' : '');
+    if (c.golpe) return 'Apareció el código ' + cod + '. En el rato anterior el teléfono registró ' + (c.golpes > 1 ? c.golpes + ' golpes fuertes' : 'un golpe fuerte') + (c.siguio ? ' y el auto siguió andando (' + Math.round(c.velocidad) + ' km/h)' : c.siguio === false ? ' y el auto estaba casi detenido' : '') + '. Puede estar relacionado (un pozo, por ejemplo) o ser casualidad: es una hipótesis, no está comprobada.';
+    return 'Apareció el código ' + cod + (c.velocidad != null ? ' con el auto a ' + Math.round(c.velocidad) + ' km/h' : '') + '. El teléfono no registró golpes en ese rato.';
+  }
+
+  // ---- 3. Semáforo y textos fijos: reglas, sin IA. Es lo que se ve sin señal o sin IA configurada.
+  // ctx: ver app.js armarContexto(). estado: rojo, amarillo, verde, gris.
+  function semaforo(ctx) {
+    const m = ctx.motor || {}, s = ctx.salud || {}, rojo = [], ama = [];
+    if (m.testigo) rojo.push('El testigo de motor está encendido.');
+    if ((m.guardados || []).length) rojo.push('El auto tiene ' + (m.guardados.length === 1 ? 'un código de falla guardado' : m.guardados.length + ' códigos de falla guardados') + ': ' + m.guardados.map((c) => c.codigo).join(', ') + '.');
+    for (const a of ctx.alarmas || []) (a.grave ? rojo : ama).push(a.texto);
+    if ((m.pendientes || []).length) ama.push('Hay ' + (m.pendientes.length === 1 ? 'una falla detectada' : m.pendientes.length + ' fallas detectadas') + ' sin confirmar: ' + m.pendientes.map((c) => c.codigo).join(', ') + '.');
+    for (const n of s.numeros || []) { if (n.estado === 'cambió' || n.estado === 'fuera de rango') ama.push('Salud del auto: ' + n.nombre.toLowerCase() + ' ' + n.estado + '.'); }
+    for (const v of ctx.vencimientos || []) { if (v.estado === 'vencido') ama.push(v.nombre + ': ' + v.texto + '.'); }
+    const sinDatos = !m.leido && !(s.viajes > 0) && !(ctx.registros > 0);
+    const estado = rojo.length ? 'rojo' : ama.length ? 'amarillo' : sinDatos ? 'gris' : 'verde';
+    return { estado, rojo, amarillo: ama };
+  }
+  const TITULO = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' };
+  function fijo(ctx) {
+    const sm = semaforo(ctx), m = ctx.motor || {}, s = ctx.salud || {}, p = [], hacer = [];
+    if (sm.estado === 'gris') {
+      p.push('Conectá el adaptador y salí a andar: con cada viaje la app aprende cómo se comporta tu auto. También podés cargar el mantenimiento y los gastos en Registro.');
+    } else {
+      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un taller de confianza y mostrá los códigos (están en Bajo el capó, Códigos de falla).'); }
+      if (sm.amarillo.length) p.push(sm.amarillo.join(' '));
+      if (!sm.rojo.length && !sm.amarillo.length) p.push('La app no tiene avisos' + (m.leido ? ': sin códigos de falla la última vez que se conectó (' + m.leido + ')' : '') + '. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
+      if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Un aviso de Salud dice que algo cambió, no qué se rompió. Conviene hacerlo revisar.');
+      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('Salud del auto todavía está aprendiendo (' + (s.viajes || 0) + ' viajes analizados). Mientras aprende no avisa nada.');
+    }
+    const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
+    if (prox.length) p.push('Se acerca: ' + prox.map((v) => v.nombre.toLowerCase() + ' (' + v.texto + ')').join('; ') + '.');
+    for (const v of (ctx.vencimientos || []).filter((x) => x.estado === 'vencido')) hacer.push(v.tipo === 'lavado' ? 'Toca lavar el auto.' : 'Ponete al día con: ' + v.nombre.toLowerCase() + '.');
+    const hip = (ctx.eventos || []).filter((e) => e.hipotesis).slice(0, 2).map((e) => e.texto);
+    return { titular: TITULO[sm.estado], parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: hip, origen: 'reglas' };
+  }
+
+  // ---- 4. Instrucciones para Claude
+  const LIMITES = [
+    'Salud del auto da avisos de cambio, no diagnósticos: un aviso dice que algo cambió, no qué se rompió.',
+    'No hay anticipación medida: nunca digas cuándo ni en cuántos km o días va a fallar algo.',
+    'Que no haya avisos no quiere decir que el auto esté sano. Nunca digas que el auto está sano, perfecto o sin problemas.',
+    'Salud del auto no cubre catalizador, sondas, encendido, caja ni frenos.',
+    'Los cruces entre códigos, golpes del acelerómetro y velocidad no están probados: presentalos siempre como hipótesis y decí que pueden ser casualidad.',
+    'Los vencimientos de mantenimiento salen de lo que cargó el usuario y de intervalos típicos: son recordatorios, no certezas.'
+  ];
+  const SYS_RESUMEN = 'Sos el asistente de Foxio Car Diagnostics, una app argentina que lee datos OBD2 del auto y lleva su mantenimiento y sus gastos. ' +
+    'Le escribís a una persona que no sabe de autos. Recibís un JSON con lo que la app sabe hoy. Tu trabajo es explicarlo en lenguaje llano, en español rioplatense (vos), corto y sin tecnicismos: ' +
+    'si nombrás un código de falla, decí en palabras simples a qué se refiere.\n\n' +
+    'Usá únicamente lo que está en el JSON. Si un dato falta, decí que la app no lo sabe; no lo completes con lo que suele pasar. No inventes causas, precios ni piezas.\n\n' +
+    'Límites de lo que la app sabe (respetalos siempre, porque si no la app promete algo que no puede cumplir):\n- ' + LIMITES.join('\n- ') + '\n\n' +
+    'Formato: titular de hasta 8 palabras; 1 a 3 párrafos cortos (lo más importante primero); que_hacer con 0 a 3 acciones concretas y prudentes (ante códigos de falla o testigo encendido, sugerí un taller); ' +
+    'hipotesis sólo si el JSON trae eventos marcados como hipótesis, y cada una tiene que decir que no está comprobada. Sin emojis ni markdown.';
+  const ESQ_RESUMEN = {
+    type: 'object', additionalProperties: false, required: ['titular', 'parrafos', 'que_hacer', 'hipotesis'],
+    properties: { titular: { type: 'string' }, parrafos: { type: 'array', items: { type: 'string' } }, que_hacer: { type: 'array', items: { type: 'string' } }, hipotesis: { type: 'array', items: { type: 'string' } } }
+  };
+  const nul = (t) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+  const ESQ_REGISTRO = (tipos) => ({
+    type: 'object', additionalProperties: false, required: ['entradas', 'legible', 'comentario'],
+    properties: {
+      entradas: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['tipo', 'fecha', 'km', 'costo', 'litros', 'lugar', 'nota', 'proxKm', 'proxFecha'],
+        properties: { tipo: { type: 'string', enum: tipos }, fecha: nul('string'), km: nul('number'), costo: nul('number'), litros: nul('number'), lugar: nul('string'), nota: nul('string'), proxKm: nul('number'), proxFecha: nul('string') } } },
+      legible: { type: 'boolean' }, comentario: { type: 'string' }
+    }
+  });
+  const sysRegistro = (hoy, tipos) => 'Convertís lo que dice o fotografía el dueño de un auto en entradas para el registro de mantenimiento y gastos de la app Foxio (Argentina). Hoy es ' + hoy + '.\n' +
+    'Tipos posibles: ' + tipos.map((t) => t.k + ' (' + t.n + ')').join(', ') + '.\n' +
+    'Reglas: una entrada por cada cosa hecha o pagada. Fechas en formato AAAA-MM-DD ("hoy", "ayer", "el martes" se resuelven contra la fecha de hoy; si no hay fecha, null). ' +
+    'km es el kilometraje del auto en ese momento; costo en pesos, sin signos; litros sólo para combustible. proxKm y proxFecha sólo si el texto o el ticket lo dicen de forma explícita (por ejemplo "próximo cambio a los 85.000 km"). ' +
+    'Copiá únicamente lo que se ve o se dice: si un dato no está, va null; no lo estimes. En una foto de un tablero, devolvé una sola entrada de tipo odometro con el km total (no el parcial ni la autonomía). ' +
+    'Si la foto no se lee o no tiene que ver con un auto, devolvé entradas vacío y legible false. En comentario, una frase corta en español rioplatense con lo que no pudiste leer o lo que conviene revisar.';
+
+  const base = (system, content, schema, effort) => ({
+    model: MODELO, max_tokens: 16000, fallbacks: 'default', system,
+    output_config: { effort, format: { type: 'json_schema', schema } },
+    messages: [{ role: 'user', content }]
+  });
+  const tiposLista = (TIPOS) => Object.keys(TIPOS).map((k) => ({ k, n: TIPOS[k].n }));
+  function pedidoResumen(ctx) { return base(SYS_RESUMEN, JSON.stringify(limpiar(ctx)), ESQ_RESUMEN, 'medium'); }
+  function pedidoTexto(texto, hoy, TIPOS) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
+  function pedidoFoto(b64, mime, hoy, TIPOS, pista) {
+    const t = tiposLista(TIPOS);
+    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.' }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
+  }
+
+  // ---- 5. Llamada. cfg: { modo: 'servidor' | 'clave' | 'no', url, codigo, clave }
+  const lista = (cfg) => !!cfg && ((cfg.modo === 'servidor' && !!cfg.url && !!cfg.codigo) || (cfg.modo === 'clave' && !!cfg.clave));
+  async function llamar(cfg, body, fetchFn) {
+    if (!lista(cfg)) throw new Error('La IA no está configurada.');
+    const f = fetchFn || fetch;
+    const viaServidor = cfg.modo === 'servidor';
+    const headers = viaServidor
+      ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.codigo }
+      : { 'Content-Type': 'application/json', 'x-api-key': cfg.clave, 'anthropic-version': VERSION, 'anthropic-beta': BETA, 'anthropic-dangerous-direct-browser-access': 'true' };
+    let r;
+    try { r = await f(viaServidor ? cfg.url.replace(/\/+$/, '') + '/ia' : API, { method: 'POST', headers, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Sin conexión con la IA.'); }
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      const det = j && j.error && (j.error.message || j.error) ? ' (' + String(j.error.message || j.error).slice(0, 120) + ')' : '';
+      throw new Error((r.status === 401 || r.status === 403 ? (viaServidor ? 'El servidor no aceptó el código de acceso' : 'La clave de la IA no es válida') : r.status === 429 ? 'Demasiados pedidos a la IA: probá en un rato' : r.status === 529 || r.status >= 500 ? 'La IA está ocupada: probá en un rato' : 'La IA respondió ' + r.status) + det);
+    }
+    return leer(j);
+  }
+  // Saca el JSON de la respuesta. Primero mira por qué terminó.
+  function leer(j) {
+    if (!j || !Array.isArray(j.content)) throw new Error('Respuesta de la IA sin contenido.');
+    if (j.stop_reason === 'refusal') throw new Error('La IA no quiso responder este pedido.');
+    if (j.stop_reason === 'max_tokens') throw new Error('La respuesta de la IA quedó cortada.');
+    const txt = j.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    try { return JSON.parse(txt); } catch (e) { throw new Error('La IA no devolvió datos válidos.'); }
+  }
+
+  // ---- 6. Revisión de lo que escribió la IA antes de mostrarlo. Si algo no pasa, se muestra el texto por reglas.
+  const VETOS = [
+    [/\b(va|van|vas) a (fallar|romper\w*|fundir\w*|dejar de (andar|funcionar))/i, 'predice una falla'],
+    [/\b(fall\w+|romp\w+|durar\w*|aguant\w+|quedan?)\b[^.]{0,50}\b(en|dentro de|unos|unas|otros|otras)\s+\d[\d.]*\s*(km|kil[oó]metros|d[ií]as|semanas|meses)\b[^.]{0,30}\b(de vida|antes de (fallar|romper))/i, 'da un plazo de falla'],
+    [/\b(est[aá]|anda|funciona|se encuentra)\s+(sano|perfecto|impecable|en perfecto estado|en excelente estado|sin (ning[uú]n )?problemas?)\b/i, 'dice que el auto está sano'],
+    [/\bno tiene (ning[uú]n|ninguna)? ?(fallas?|problemas?)\b/i, 'dice que no hay fallas'],
+    [/\b(el problema|la falla|la causa) es\b/i, 'afirma una causa'],
+    [/\bcon (toda )?seguridad\b|\bsin dudas?\b/i, 'afirma con certeza']
+  ];
+  function revisar(res) {
+    const motivos = [];
+    if (!res || typeof res.titular !== 'string' || !Array.isArray(res.parrafos) || !res.parrafos.length) return { ok: false, motivos: ['formato'] };
+    const todo = [res.titular].concat(res.parrafos, res.que_hacer || [], res.hipotesis || []).join(' \n ');
+    for (const [re, m] of VETOS) { if (re.test(todo)) motivos.push(m); }
+    for (const h of res.hipotesis || []) { if (!/hip[oó]tesis|no est[aá] comprobad|puede ser casualidad|podr[ií]a/i.test(h)) motivos.push('hipótesis presentada como hecho'); }
+    if (todo.length > 2500) motivos.push('demasiado largo');
+    return { ok: !motivos.length, motivos };
+  }
+
+  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
+})();
+
+
+</script>
+<script>
 {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1067,7 +1586,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '15/12 14:47';
+const APP_VERSION = '17/12 23:48';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -1702,8 +2221,13 @@ const REC = Object.assign({ auto: true, every: 60, gps: false, acc: false }, LS.
 function idb() {
   if (DB.db) return Promise.resolve(DB.db);
   return new Promise((res, rej) => {
-    const r = indexedDB.open('obd-dash', 1);
-    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('sessions', { keyPath: 'id' }); d.createObjectStore('rows', { autoIncrement: true }).createIndex('s', 's'); };
+    const r = indexedDB.open('obd-dash', 2);
+    r.onupgradeneeded = () => {
+      const d = r.result, has = (n) => d.objectStoreNames.contains(n);
+      if (!has('sessions')) d.createObjectStore('sessions', { keyPath: 'id' });
+      if (!has('rows')) d.createObjectStore('rows', { autoIncrement: true }).createIndex('s', 's');
+      if (!has('fotos')) d.createObjectStore('fotos', { keyPath: 'id' }); // fotos de tickets del registro
+    };
     r.onsuccess = () => { DB.db = r.result; res(DB.db); };
     r.onerror = () => rej(r.error);
   });
@@ -1728,7 +2252,7 @@ async function flush() {
   try { await tx(['rows', 'sessions'], 'readwrite', (t) => { const r = t.objectStore('rows'); for (const x of rows) r.add(x); t.objectStore('sessions').put(sess); }); } catch (e) { setStatus('Error al guardar el registro: ' + e.message, 'warn'); }
 }
 setInterval(flush, 2000);
-async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) healthTrip(se).catch(() => {}); if (S.car === 'simulador') { S.car = null; paintCarSel(); } }
+async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) { healthTrip(se).catch(() => {}); tripDone(se).catch(() => {}); } if (S.car === 'simulador') { S.car = null; paintCarSel(); } }
 // Acelerómetro: promedio de ventanas de 100 ms (10 filas por segundo)
 let accSum = null, accTimer = null;
 function onMotion(e) {
@@ -1864,7 +2388,8 @@ function paintHealth() {
     const r = ev[k];
     const det = r.detalle || (r.estado === 'normal' ? 'Dentro de lo habitual para este auto. Puede ver cambios de ' + String(r.ve).replace('.', ',') + ' ' + r.unit + ' o más.'
       : r.estado === 'sin datos' ? (k === 'caudal' ? 'El auto no informa caudal de aire, o todavía no hubo viajes válidos.' : k === 'temp' ? 'Hace falta un viaje de 30 minutos o más.' : 'Todavía no hubo viajes válidos.') : '');
-    return '<div class="hc" data-s="' + esc(r.estado) + '"><b>' + esc(r.name) + '</b><span class="st">' + esc(r.estado[0].toUpperCase() + r.estado.slice(1)) + '</span>' + hlSpark(r) + '<span class="note">' + esc(det) + '</span></div>';
+    return '<div class="hc" data-s="' + esc(r.estado) + '"><b>' + esc(r.name) + '</b><span class="st">' + esc(r.estado[0].toUpperCase() + r.estado.slice(1)) + '</span>' + hlSpark(r) + '<span class="note">' + esc(det) + '</span>' +
+      (!HL.demo && (r.estado === 'cambió' || r.estado === 'fuera de rango') ? '<span class="row"><span class="note">¿El aviso tenía razón?</span><button class="ghost" data-hlv="1" data-k="' + k + '">Sí</button><button class="ghost" data-hlv="-1" data-k="' + k + '">No</button><button class="ghost" data-hlv="0" data-k="' + k + '">No sé todavía</button></span>' : '') + '</div>';
   }).join('');
   $('#hlModel').value = info.modelo || ''; $('#hlYear').value = info.anio || ''; $('#hlKm').value = info.km || ''; $('#hlGnc').checked = !!info.gnc;
   ['#hlModel', '#hlYear', '#hlKm', '#hlGnc', '#hlEvAdd', '#hlEvText', '#hlEvType'].forEach((id) => ($(id).disabled = !!HL.demo));
@@ -1874,7 +2399,8 @@ function openHealth() { HL.demo = null; $('#hlMsg').textContent = ''; paintHealt
 function saveHealthInfo() {
   if (HL.demo) return;
   const st = hlLoad(hlVin());
-  st.info = { modelo: $('#hlModel').value.trim(), anio: +$('#hlYear').value || null, km: +$('#hlKm').value || null, gnc: $('#hlGnc').checked };
+  const km = +$('#hlKm').value || null, old = st.info || {};
+  st.info = { modelo: $('#hlModel').value.trim(), anio: +$('#hlYear').value || null, km, kmT: km && km !== old.km ? Date.now() : old.kmT || null, gnc: $('#hlGnc').checked };
   LS.set(hlKey(hlVin()), st); HL.eval = null; paintHealth();
 }
 ['#hlModel', '#hlYear', '#hlKm', '#hlGnc'].forEach((id) => ($(id).onchange = saveHealthInfo));
@@ -1902,6 +2428,12 @@ $('#hlDemo').addEventListener('click', (ev) => {
   setTimeout(() => { HL.demo = SALUD.demoState(b.dataset.hldemo); HL.demo.escenario = b.dataset.hldemo; paintHealth(); }, 30);
 });
 $('#bHealth').onclick = openHealth;
+$('#hlCards').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-hlv]'); if (!b) return;
+  const r = SALUD.evaluate(hlState())[b.dataset.k];
+  opinar({ que: 'salud', numero: b.dataset.k, estado: r.estado, voto: +b.dataset.hlv });
+  $('#hlMsg').textContent = 'Anotado, gracias. Sirve para medir qué tan seguido acierta.';
+});
 
 // ---------- Autos: cada auto guarda lo suyo (salud, datos propios, datos que informa) ----------
 // Clave del auto: el VIN si el auto lo informa (0902, o 22F190 en autos como el Chery Tiggo).
@@ -1928,7 +2460,7 @@ function setCar(key, why) {
   S.car = key; if (key !== 'sin-vin') LS.set('lastCar', key);
   if (S.t && S.t.dev && key !== 'sin-vin' && !S.vin) { CARS.byDev[S.t.dev.id] = key; saveCars(); }
   if (DB.sess && !DB.sess.simulador && DB.sess.car !== key) { DB.sess.car = key; tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(Object.assign({}, DB.sess))).catch(() => {}); }
-  HL.eval = null; paintCarSel(); paintStatus();
+  HL.eval = null; paintCarSel(); paintStatus(); if (typeof UI !== 'undefined') { UI.sig = ''; UI.regSig = ''; homeTick(); }
   if (changed && S.connected && !S.demo) applyProfile().then(buildGrid).catch(() => {}); // datos propios de ese auto
 }
 // Al conectar: decide qué auto es. Devuelve true si hay que preguntar.
@@ -2069,7 +2601,9 @@ async function runOp(c) {
       } finally { S.pause--; }
       return { re, ok: true, resultados: results };
     }
-    default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set', 'salud'] };
+    case 'registro': { const recs = recsOf(), k = kmNow(); return { re, ok: true, km: k, entradas: recs, vencimientos: REG.vencimientos(recs, regCfg(), hoyIso(), k ? k.km : null), gastos: REG.gastos(recs, hoyIso(), 12) }; }
+    case 'inicio': { const ctx = IA.limpiar(armarContexto()); return { re, ok: true, contexto: ctx, semaforo: IA.semaforo(ctx), texto_fijo: IA.fijo(ctx), texto_ia: carLS('resumen', null), opiniones: LS.get('opiniones', []).slice(-50) }; }
+    default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set', 'salud', 'registro', 'inicio'] };
   }
 }
 async function reply(obj) {
@@ -2131,6 +2665,387 @@ function saveBridge() {
   paintBridge(); bridgeTick();
 }
 
+// ---------- Inicio, Registro y Ajustes (se inserta dentro de app.js; lógica en reg.js e ia.js) ----------
+const ICON = {
+  ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5M12 17.3v.2"/>', q: '<path d="M9 9.5a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8M12 17.3v.2"/>',
+  motor: '<path d="M7 9h7l2 2h2v2h2v4h-2v1h-4l-2 2H8l-2-2H4v-5h2z"/><path d="M9 9V6h4v3M8 6h6"/>',
+  salud: '<path d="M3 12h4l2-5 4 10 2-5h6"/>', bat: '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M7 8V5.5h3V8M14 8V5.5h3V8M6.5 13.5h3M15 13.5h3M16.5 12v3"/>',
+  llave: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3 2.5-2.5z"/>', plata: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.6.8-2.6 2 0 2.8 5.3 1.2 5.3 4 0 1.200-1.2 2-2.700 2-1.200 0-2.200-.5-2.700-1.400M12 6.300v1.800M12 16.100v1.800"/>',
+  ruta: '<path d="M8 20 10 4M16 20 14 4M12 6v2M12 11v2M12 16v2"/>', mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+  cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
+};
+const ic = (k) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>';
+const pesos = (n) => '$ ' + REG.miles(n || 0);
+const hoyIso = () => REG.iso(Date.now());
+const hace = (t) => { if (!t) return ''; const d = Math.floor((Date.now() - t) / 86400000), h = Math.floor((Date.now() - t) / 3600000); return h < 1 ? 'recién' : h < 24 && new Date(t).getDate() === new Date().getDate() ? 'hoy' : d <= 1 ? 'ayer' : 'hace ' + d + ' días'; };
+const fechaAr = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '');
+
+// Auto que se está mirando: el conectado, o el último elegido
+const curCar = () => (S.connected && S.demo ? 'simulador' : hlVin() || null);
+const carLS = (p, d) => { const c = curCar(); return c ? LS.get(p + ':' + c, d) : d; };
+const carSet = (p, v) => { const c = curCar(); if (c) LS.set(p + ':' + c, v); };
+const recsOf = () => carLS('reg', []);
+const regCfg = () => carLS('regcfg', {});
+
+// ---- Pestañas
+const UI = { view: 'home', sig: '', regSig: '' };
+function setView(v) {
+  UI.view = v; document.body.dataset.view = v;
+  $('#vHome').hidden = v !== 'home'; $('#vReg').hidden = v !== 'reg'; $('#vCapo').hidden = v !== 'capo';
+  $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  if (v === 'home') paintHome(true); if (v === 'reg') paintReg(true);
+  window.scrollTo(0, 0);
+}
+$$('.tabs button').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+
+// ---- Lo que la app recuerda de cada auto entre conexiones
+let lastCodesT = 0, lastBatT = 0;
+function homeTick() {
+  if (S.connected && !S.demo && S.car && S.car !== 'sin-vin') {
+    const m = S.data.get(0x01), raw = m && m.last ? OBD.hexToBytes(m.last.raw) : null;
+    if (S.codes.t && S.codes.t !== lastCodesT) {
+      lastCodesT = S.codes.t;
+      logRow(S.codes.t, 'DTC', S.codes.guardados.concat(S.codes.pendientes).join(','), '');
+      const tx = (c) => ({ codigo: c, texto: OBD.dtcText(c) });
+      LS.set('motor:' + S.car, { t: S.codes.t, testigo: raw ? !!(raw[0] & 0x80) : null, guardados: S.codes.guardados.map(tx), pendientes: S.codes.pendientes.map(tx) });
+    }
+    const b = S.data.get(0x42), now = Date.now();
+    if (b && b.last && Number.isFinite(b.last.v) && now - lastBatT > 60000) { lastBatT = now; const rpm = S.data.get(0x0C); LS.set('bat:' + S.car, { t: now, v: +b.last.v.toFixed(2), enMarcha: !!(rpm && rpm.last && rpm.last.v > 300) }); }
+    const o = S.data.get(0xA6);
+    if (o && o.last && o.last.v > 0) LS.set('odo:' + S.car, { t: o.last.t, km: Math.round(o.last.v) });
+  }
+  if (UI.view === 'home') paintHome(false); else if (UI.view === 'reg') paintReg(false);
+}
+setInterval(homeTick, 2000);
+
+// Al cerrar cada conexión: distancia, golpes y cruces del viaje. El simulador no cuenta.
+async function tripDone(se) {
+  if (se.simulador) return;
+  const key = se.car || se.vin; if (!key || key === 'sin-vin') return;
+  const v = IA.viaje(await sessionRows(se.id));
+  if (!(v.km >= 0.2 || v.min >= 2)) return;
+  const l = LS.get('viajes:' + key, []); l.push({ t: se.id, km: v.km, min: v.min, golpes: v.conAcc ? v.golpes : null, frenadas: v.frenadas }); LS.set('viajes:' + key, l.slice(-300));
+  if (v.cruces.length) { const e = LS.get('eventos:' + key, []); for (const c of v.cruces) e.push({ t: c.t, codigo: c.codigo, hipotesis: c.golpe, texto: IA.textoCruce(c, OBD.dtcText(c.codigo)) }); LS.set('eventos:' + key, e.slice(-20)); }
+  UI.sig = ''; if (AI.cfg.auto) genResumen(false);
+}
+
+// ---- Kilometraje y contexto del auto (es lo que ve Inicio y, sin identificadores, lo que recibe la IA)
+function kmNow() {
+  const st = curCar() ? hlLoad(curCar()) : null, info = (st && st.info) || {}, l = REG.lecturas(recsOf());
+  if (info.km) l.push({ t: info.kmT || 1, km: info.km });
+  const o = carLS('odo', null); if (o) l.push(o);
+  return REG.kmActual(l, o && o.t >= Math.max(0, ...l.map((x) => x.t)) ? [] : carLS('viajes', []));
+}
+function armarContexto() {
+  const car = curCar(), hoy = hoyIso(), st = car ? hlLoad(car) : SALUD.newState(), ev = SALUD.evaluate(st), info = st.info || {};
+  const live = S.connected && !S.demo && S.car === car;
+  const mo = carLS('motor', {}), k = kmNow(), recs = recsOf(), g = REG.gastos(recs, hoy, 12), bat = carLS('bat', null);
+  const vj = carLS('viajes', []).filter((x) => Date.now() - x.t < 30 * 86400000);
+  return {
+    hoy, auto: { nombre: car ? (car === 'simulador' ? 'Simulador' : carName(car)) : null, modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc, km: k ? k.km : null, km_estimado: k ? k.estimado : null },
+    conectado_ahora: live,
+    motor: { leido: mo.t ? REG.iso(mo.t) : null, testigo: mo.testigo == null ? null : mo.testigo, guardados: mo.guardados || [], pendientes: mo.pendientes || [] },
+    salud: { viajes: st.trips.length, numeros: SALUD.KEYS.map((key) => ({ nombre: ev[key].name, estado: ev[key].estado, detalle: ev[key].detalle || '' })) },
+    bateria: bat ? { volt: bat.v, con_motor_en_marcha: bat.enMarcha, cuando: REG.iso(bat.t) } : null,
+    alarmas: live ? S.alerts.filter((a) => /^(hi|lo):/.test(a.k)).map((a) => ({ texto: a.t + ' (' + a.d.join('; ') + ').', grave: a.sev === 'err' })) : [],
+    vencimientos: REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null).map((v) => ({ tipo: v.tipo, nombre: v.nombre, estado: v.estado, texto: v.texto })),
+    registros: recs.length,
+    gastos: { mes_actual: g.mesActual, ultimos_12_meses: g.total, rubros: g.rubros.slice(0, 5).map((r) => ({ rubro: r.nombre, total: r.total })) },
+    viajes_30_dias: { cantidad: vj.length, km: Math.round(vj.reduce((s, x) => s + x.km, 0)), frenadas_bruscas: vj.reduce((s, x) => s + (x.frenadas || 0), 0) },
+    eventos: carLS('eventos', []).filter((e) => Date.now() - e.t < 30 * 86400000).map((e) => ({ cuando: REG.iso(e.t), texto: e.texto, hipotesis: !!e.hipotesis }))
+  };
+}
+// Firma de lo que importa: si cambia, el texto de IA guardado ya no vale
+const firma = (c) => JSON.stringify([IA.semaforo(c), c.salud.numeros.map((n) => n.estado), c.vencimientos.map((v) => v.tipo + v.estado), c.eventos.length, c.motor.leido]);
+
+// ---- IA: configuración y resumen
+const AI = { cfg: Object.assign({ modo: 'no', url: '', codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
+async function genResumen(manual) {
+  const car = curCar(); if (!car || AI.busy) return;
+  if (!IA.lista(AI.cfg)) { if (manual) openCfg(); return; }
+  if (!navigator.onLine) { AI.err = 'Sin señal: muestro el texto fijo.'; UI.sig = ''; paintHome(true); return; }
+  if (!manual && Date.now() - AI.last < 600000) return;
+  const ctx = armarContexto(), f = firma(ctx);
+  AI.busy = true; AI.err = ''; AI.last = Date.now(); UI.sig = ''; paintHome(true);
+  try {
+    const res = await IA.llamar(AI.cfg, IA.pedidoResumen(ctx)), rv = IA.revisar(res);
+    if (!rv.ok) { opinar({ que: 'veto', motivos: rv.motivos, texto: [res && res.titular].concat((res && res.parrafos) || []).join(' ').slice(0, 600) }); AI.err = 'La IA escribió algo que la app no puede asegurar (' + rv.motivos.join(', ') + '). Muestro el texto fijo.'; }
+    else LS.set('resumen:' + car, { t: Date.now(), firma: f, res, v: IA.PROMPT_V });
+  } catch (e) { AI.err = e.message; }
+  AI.busy = false; UI.sig = ''; paintHome(true);
+}
+
+// ---- Opiniones (pulgar arriba o abajo): quedan en el teléfono y sólo salen si el usuario acepta compartir
+function opinar(o) { const l = LS.get('opiniones', []); l.push(Object.assign({ t: Date.now(), v: IA.PROMPT_V, app: APP_VERSION }, o)); LS.set('opiniones', l.slice(-300)); }
+
+// ---- Inicio
+const bars = (vals, hi) => { const m = Math.max(1, ...vals), w = 100 / vals.length; return '<svg class="bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">' + vals.map((v, i) => '<rect x="' + (i * w + 1).toFixed(1) + '" y="' + (30 - Math.max(1, (v / m) * 28)).toFixed(1) + '" width="' + (w - 2).toFixed(1) + '" height="' + Math.max(1, (v / m) * 28).toFixed(1) + '" fill="' + (i === hi ? 'var(--acc)' : 'var(--line)') + '"/>').join('') + '</svg>'; };
+function paintHome(force) {
+  const car = curCar(), ctx = armarContexto(), sm = IA.semaforo(ctx), f = firma(ctx);
+  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
+  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, IA.lista(AI.cfg), S.connected]);
+  if (!force && sig === UI.sig) return; UI.sig = sig;
+  const txt = useIA ? cache.res : IA.fijo(ctx);
+  $('#hmSem').dataset.e = sm.estado;
+  $('#hmLuz').innerHTML = ic(sm.estado === 'verde' ? 'ok' : sm.estado === 'gris' ? 'q' : 'warn');
+  $('#hmTit').textContent = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' }[sm.estado];
+  $('#hmSub').textContent = !car ? 'Elegí o creá tu auto para empezar.' : ctx.auto.nombre + (ctx.auto.modelo ? ' · ' + ctx.auto.modelo : '') + (ctx.auto.km ? ' · ' + (ctx.auto.km_estimado ? 'unos ' : '') + REG.miles(ctx.auto.km) + ' km' : '') + (ctx.conectado_ahora ? ' · conectado' : ctx.motor.leido ? ' · última conexión ' + hace(carLS('motor', {}).t) : '');
+  const voto = cache && useIA ? cache.voto : 0;
+  $('#hmTxt').innerHTML = (useIA ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
+    (txt.que_hacer && txt.que_hacer.length ? '<ul>' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+    (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA con los datos de la app, ' + hace(cache.t) + '. Puede tener errores.' : IA.lista(AI.cfg) ? 'Texto fijo de la app.' : 'Texto fijo de la app (IA sin configurar).') + '</span>' +
+    (AI.busy ? '' : '<button data-hm="ia">' + (IA.lista(AI.cfg) ? (useIA ? 'Volver a escribir' : 'Explicámelo con IA') : 'Configurar IA') + '</button>') +
+    (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
+    (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
+  // Tarjetas
+  const m = ctx.motor, nCod = m.guardados.length + m.pendientes.length, s = ctx.salud.numeros, mal = s.filter((n) => n.estado === 'cambió' || n.estado === 'fuera de rango'), apr = s.every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos');
+  const v0 = ctx.vencimientos.find((v) => v.estado !== 'sin registro') || ctx.vencimientos[0], g = REG.gastos(recsOf(), ctx.hoy, 6), bat = ctx.bateria;
+  const dias = Array(30).fill(0); for (const x of carLS('viajes', [])) { const d = 29 - Math.floor((Date.now() - x.t) / 86400000); if (d >= 0 && d < 30) dias[d] += x.km; }
+  const card = (k, s2, icon, hd, b, small, extra) => '<button class="card" data-card="' + k + '" data-s="' + s2 + '"><span class="hd">' + ic(icon) + esc(hd) + '</span><b>' + esc(b) + '</b><small>' + esc(small) + '</small>' + (extra || '') + '</button>';
+  $('#hmCards').innerHTML =
+    card('motor', !m.leido ? '' : m.testigo || m.guardados.length ? 'err' : m.pendientes.length ? 'warn' : 'ok', 'motor', 'Motor', !m.leido ? 'Sin leer' : nCod ? nCod + (nCod === 1 ? ' código' : ' códigos') : 'Sin códigos', !m.leido ? 'Conectá el adaptador para leer el testigo y los códigos.' : (m.testigo ? 'Testigo encendido. ' : '') + 'Leído ' + hace(carLS('motor', {}).t) + '.') +
+    card('salud', mal.length ? 'warn' : apr ? '' : 'ok', 'salud', 'Salud del auto', mal.length ? mal.length + (mal.length === 1 ? ' aviso' : ' avisos') : apr ? 'Aprendiendo' : 'Sin cambios', mal.length ? mal.map((n) => n.nombre).join(', ') + '.' : ctx.salud.viajes + ' viajes analizados. Avisa cambios, no predice fallas.') +
+    card('bat', bat && bat.volt < 11.8 ? 'warn' : bat ? 'ok' : '', 'bat', 'Batería', bat ? String(bat.volt).replace('.', ',') + ' V' : 'Sin dato', bat ? (bat.con_motor_en_marcha ? 'Con el motor en marcha, ' : 'Con el motor parado, ') + hace(carLS('bat', {}).t) + '.' : 'Se lee al conectar el adaptador.') +
+    card('venc', !v0 ? '' : v0.estado === 'vencido' ? 'err' : v0.estado === 'pronto' ? 'warn' : v0.estado === 'ok' ? 'ok' : '', 'llave', 'Próximo vencimiento', v0 ? v0.nombre : 'Nada cargado', v0 ? v0.texto.charAt(0).toUpperCase() + v0.texto.slice(1) + (v0.texto.endsWith('.') ? '' : '.') : 'Cargá el aceite, la VTV o el seguro y la app te avisa.') +
+    card('gastos', '', 'plata', 'Gastos de este mes', pesos(g.mesActual), 'Últimos 6 meses: ' + pesos(g.total) + '.', bars(g.porMes.map((x) => x.total), 5)) +
+    card('viajes', '', 'ruta', 'Viajes, 30 días', ctx.viajes_30_dias.cantidad + (ctx.viajes_30_dias.cantidad === 1 ? ' viaje' : ' viajes'), ctx.viajes_30_dias.km + ' km con la app conectada.', bars(dias, -1));
+  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Elegir o crear mi auto</button><button data-q="demo">Probar con simulador</button>' : quickHtml();
+}
+const quickHtml = () => '<button class="pri" data-q="voz">' + ic('mic') + 'Contar algo</button><button data-q="ticket">' + ic('cam') + 'Foto de un ticket</button><button data-q="tablero">' + ic('tablero') + 'Foto del tablero</button><button data-q="mano">' + ic('mas') + 'Cargar a mano</button>';
+$('#hmTxt').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-hm]'); if (!b) return;
+  if (b.dataset.hm === 'ia') { genResumen(true); return; }
+  const car = curCar(), c = LS.get('resumen:' + car, null); if (!c) return;
+  c.voto = b.dataset.hm === 'up' ? 1 : -1; LS.set('resumen:' + car, c);
+  opinar({ que: 'resumen', voto: c.voto, titular: c.res.titular, estado: IA.semaforo(armarContexto()).estado });
+  UI.sig = ''; paintHome(true);
+});
+$('#hmCards').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-card]'); if (!b) return;
+  const k = b.dataset.card;
+  if (k === 'salud') openHealth(); else if (k === 'venc' || k === 'gastos') setView('reg'); else { setView('capo'); if (k === 'motor' && S.connected) showCodes(); }
+});
+function quick(ev) {
+  const b = ev.target.closest('[data-q]'); if (!b) return;
+  const q = b.dataset.q;
+  if (q === 'auto') return openCars(false);
+  if (q === 'demo') return connect(true);
+  if (!curCar()) return openCars(false);
+  if (q === 'voz') openVoz(); else if (q === 'mano') openRec(null); else pedirFoto(q);
+}
+$('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick);
+
+// ---- Registro
+function paintReg(force) {
+  const car = curCar(), recs = recsOf(), hoy = hoyIso(), k = kmNow(), fil = $('#rgFil').value;
+  const sig = JSON.stringify([car, recs, regCfg(), hoy, k, fil]);
+  if (!force && sig === UI.regSig) return; UI.regSig = sig;
+  $('#rgCar').textContent = !car ? 'Elegí o creá tu auto para empezar a registrar.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' + (k.estimado ? ' (última lectura ' + REG.miles(k.base) + ' km más ' + REG.miles(k.sumado) + ' km de viajes con la app conectada: puede ser más)' : '') : ' · no sé el kilometraje: cargalo a mano o con una foto del tablero');
+  $('#rgQuick').innerHTML = car ? quickHtml() : '<button class="pri" data-q="auto">Elegir o crear mi auto</button>';
+  const due = REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null);
+  $('#rgDue').innerHTML = due.length ? due.map((d) => '<li data-e="' + d.estado + '"><span class="dot"></span><div><b>' + esc(d.nombre) + '</b><br><span class="mute">' + esc(d.texto.charAt(0).toUpperCase() + d.texto.slice(1)) + (d.ultimo ? ' · última vez ' + fechaAr(d.ultimo) : '') + '</span></div><button data-done="' + d.tipo + '">Lo hice</button></li>').join('') : '<li><div class="mute">Todavía no hay vencimientos. Cargá una entrada (aceite, VTV, seguro) y la app te avisa cuando se acerque la próxima.</div></li>';
+  const g = REG.gastos(recs, hoy, 12);
+  $('#rgTot').innerHTML = '<div><b>' + pesos(g.mesActual) + '</b><span>este mes</span></div><div><b>' + pesos(g.total) + '</b><span>últimos 12 meses</span></div>' + (g.litros ? '<div><b>' + REG.miles(g.litros) + ' l</b><span>de combustible</span></div>' : '');
+  const mx = Math.max(1, ...g.porMes.map((x) => x.total)), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  $('#rgChart').innerHTML = g.total ? '<svg class="chart" viewBox="0 0 360 150" role="img" aria-label="Gastos por mes, últimos 12 meses">' + g.porMes.map((x, i) => { const h = (x.total / mx) * 110; return '<rect x="' + (i * 30 + 4) + '" y="' + (122 - h).toFixed(1) + '" width="22" height="' + Math.max(1, h).toFixed(1) + '" rx="3" fill="' + (i === 11 ? 'var(--acc)' : '#3a4651') + '"><title>' + x.mes + ': ' + pesos(x.total) + '</title></rect><text x="' + (i * 30 + 15) + '" y="140" text-anchor="middle" font-size="10" fill="#8e9aa6">' + MES[+x.mes.slice(5) - 1] + '</text>'; }).join('') + '</svg>' : '<p class="mute">Todavía no hay gastos cargados.</p>';
+  $('#rgRub').innerHTML = g.rubros.map((r) => '<div class="rub"><span>' + esc(r.nombre) + '</span><i style="width:' + ((r.total / g.rubros[0].total) * 100).toFixed(1) + '%"></i><b>' + pesos(r.total) + '</b></div>').join('');
+  const list = recs.filter((r) => !fil || (REG.TIPOS[r.tipo] || {}).grupo === fil).sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
+  $('#rgList').innerHTML = list.length ? '<ul class="sess">' + list.map((r) => '<li><div><b>' + esc((REG.TIPOS[r.tipo] || {}).n || r.tipo) + '</b> · ' + fechaAr(r.fecha) + (r.costo ? ' · ' + pesos(r.costo) : '') + '<br><span class="mute">' + esc([r.km != null ? REG.miles(r.km) + ' km' : '', r.litros ? String(r.litros).replace('.', ',') + ' l' : '', r.lugar, r.nota, r.foto ? 'con foto' : ''].filter(Boolean).join(' · ')) + '</span></div><button class="ghost" data-edit="' + esc(r.id) + '">Ver</button></li>').join('') + '</ul>' : '<p class="mute">Sin entradas.</p>';
+}
+$('#rgFil').onchange = () => paintReg(true);
+$('#rgDue').addEventListener('click', (ev) => { const b = ev.target.closest('[data-done]'); if (b) openRec({ tipo: b.dataset.done, fecha: hoyIso(), km: (kmNow() || {}).km }); });
+$('#rgList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-edit]'); if (b) openRec(recsOf().find((r) => r.id === b.dataset.edit), { edit: true }); });
+$('#rgCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + REG.toCSV(recsOf())], { type: 'text/csv' })); a.download = 'registro-' + (curCar() || 'auto') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+
+// Fotos: se guarda una copia reducida en el teléfono (IndexedDB)
+const fotoPut = (id, blob) => tx('fotos', 'readwrite', (t) => t.objectStore('fotos').put({ id, blob }));
+const fotoGet = (id) => tx('fotos', 'readonly', (t) => t.objectStore('fotos').get(id)).then((r) => (r.result ? r.result.blob : null));
+const fotoDel = (id) => tx('fotos', 'readwrite', (t) => t.objectStore('fotos').delete(id)).catch(() => {});
+async function achicar(file, max, q) {
+  let bmp; try { bmp = await createImageBitmap(file); } catch (e) { throw new Error('No pude abrir la foto.'); }
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('No pude preparar la foto.'))), 'image/jpeg', q));
+}
+const aB64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
+
+// Formulario de una entrada. Sirve para cargar a mano, para editar y para confirmar lo que entendió la IA.
+const RC = { cola: [], i: 0, edit: null, foto: null, origen: 'manual' };
+$('#recTipo').innerHTML = ['mant', 'tramite', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
+function recTipoChange() {
+  const t = $('#recTipo').value, iv = REG.intervalo(t, regCfg());
+  $('#recLitL').hidden = t !== 'combustible'; $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje';
+  $('#recRstL').hidden = !!RC.edit || !REG.REINICIA.has(t); $('#recRst').checked = REG.REINICIA.has(t);
+  $('#recPNote').textContent = $('#recProx').hidden ? '' : iv.km || iv.dias ? 'Si lo dejás vacío, la app avisa ' + [iv.km ? 'a los ' + REG.miles(iv.km) + ' km' : '', iv.dias ? (iv.dias % 365 === 0 ? 'en ' + iv.dias / 365 + (iv.dias === 365 ? ' año' : ' años') : 'a los ' + iv.dias + ' días') : ''].filter(Boolean).join(' o ') + ' (valor típico, se ajusta en "Cada cuánto avisar").' : 'Si querés un aviso, poné cuándo toca la próxima.';
+}
+$('#recTipo').onchange = recTipoChange;
+// item: entrada (o borrador). opt: { edit, dudas, cola, foto, origen, comentario }
+function openRec(item, opt = {}) {
+  if (!curCar()) return openCars(false);
+  RC.cola = opt.cola || [item || { tipo: 'aceite', fecha: hoyIso() }]; RC.i = 0; RC.edit = opt.edit ? item : null; RC.foto = opt.foto || null; RC.origen = opt.origen || 'manual'; RC.comentario = opt.comentario || '';
+  showRec(); if (!$('#dRec').open) $('#dRec').showModal();
+}
+async function showRec() {
+  const r = RC.cola[RC.i], ia = RC.origen !== 'manual' && !RC.edit;
+  const n = REG.normalizar(Object.assign({}, r, { proxKm: r.proxKm, proxFecha: r.proxFecha }), hoyIso(), {}); // sin intervalos: no inventar vencimientos en el formulario
+  $('#recTit').textContent = RC.edit ? 'Entrada' : ia ? 'Esto entendí' + (RC.cola.length > 1 ? ' (' + (RC.i + 1) + ' de ' + RC.cola.length + ')' : '') : 'Nueva entrada';
+  $('#recIntro').textContent = ia ? 'Revisalo y corregí lo que haga falta antes de guardar. La lectura automática puede equivocarse.' : '';
+  const dud = n.dudas.concat(RC.comentario ? [RC.comentario] : []);
+  $('#recDud').hidden = !(ia && dud.length); $('#recDud').innerHTML = 'Para revisar:<ul>' + dud.map((d) => '<li>' + esc(d) + '</li>').join('') + '</ul>';
+  $('#recTipo').value = n.rec.tipo; $('#recFecha').value = n.rec.fecha; $('#recFecha').max = hoyIso();
+  $('#recKm').value = n.rec.km != null ? n.rec.km : ''; $('#recCosto').value = n.rec.costo != null ? String(n.rec.costo).replace('.', ',') : ''; $('#recLitros').value = n.rec.litros != null ? String(n.rec.litros).replace('.', ',') : '';
+  $('#recLugar').value = n.rec.lugar; $('#recNota').value = n.rec.nota;
+  $('#recPKm').value = r.proxKm != null && !r.proxAuto ? r.proxKm : ''; $('#recPFecha').value = r.proxFecha && !r.proxAuto ? r.proxFecha : '';
+  $('#recErr').textContent = ''; $('#recDel').hidden = !RC.edit; $('#recSkip').hidden = !(ia && RC.cola.length > 1);
+  recTipoChange();
+  const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
+  $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
+}
+function nextRec() { RC.i++; if (RC.i < RC.cola.length) showRec(); else { $('#dRec').close(); } UI.regSig = ''; UI.sig = ''; homeTick(); }
+$('#recSkip').onclick = nextRec;
+$('#recSave').onclick = async () => {
+  const car = curCar(), t = $('#recTipo').value;
+  const raw = { id: RC.edit ? RC.edit.id : undefined, tipo: t, fecha: $('#recFecha').value, km: $('#recKm').value, costo: $('#recCosto').value, litros: t === 'combustible' ? $('#recLitros').value : null, lugar: $('#recLugar').value, nota: $('#recNota').value,
+    proxKm: $('#recProx').hidden ? null : $('#recPKm').value, proxFecha: $('#recProx').hidden ? null : $('#recPFecha').value, origen: RC.edit ? RC.edit.origen : RC.origen, foto: RC.edit ? RC.edit.foto : null };
+  const n = REG.normalizar(raw, hoyIso(), regCfg());
+  if (!$('#recFecha').value) n.errores.push('Falta la fecha.');
+  if (n.errores.length) { $('#recErr').textContent = n.errores.join(' '); return; }
+  if (RC.foto && !RC.edit) { try { const id = 'f' + n.rec.id; await fotoPut(id, RC.foto); n.rec.foto = id; } catch (e) {} }
+  const recs = recsOf().filter((x) => x.id !== n.rec.id); recs.push(n.rec); carSet('reg', recs);
+  if (!RC.edit && REG.REINICIA.has(t) && $('#recRst').checked && car !== 'simulador') {
+    const st = hlLoad(car); SALUD.addEvent(st, { t: Date.parse(n.rec.fecha + 'T12:00:00'), tipo: REG.TIPOS[t].n, texto: n.rec.nota, km: n.rec.km, codigos: (carLS('motor', {}).guardados || []).map((c) => c.codigo) }); LS.set(hlKey(car), st); HL.eval = null;
+  }
+  $('#rgMsg').textContent = 'Guardado: ' + REG.TIPOS[t].n.toLowerCase() + ' del ' + fechaAr(n.rec.fecha) + '.';
+  nextRec();
+};
+$('#recDel').onclick = () => {
+  const b = $('#recDel'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tocá de nuevo para borrar'; return; }
+  b.dataset.sure = ''; b.textContent = 'Borrar';
+  if (RC.edit.foto) fotoDel(RC.edit.foto);
+  carSet('reg', recsOf().filter((x) => x.id !== RC.edit.id)); $('#dRec').close(); UI.regSig = ''; UI.sig = ''; homeTick();
+};
+$('#dRec').addEventListener('close', () => { $('#recDel').dataset.sure = ''; $('#recDel').textContent = 'Borrar'; });
+
+// Voz y texto. El dictado lo hace Chrome (Web Speech); Claude convierte el texto en entradas.
+const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec0 = null, vozBase = '';
+function openVoz() { $('#vozTxt').value = ''; $('#vozMsg').textContent = SRx ? '' : 'Este navegador no tiene dictado: escribilo.'; $('#micBtn').hidden = !SRx; $('#dVoz').showModal(); }
+function micStop() { if (rec0) { try { rec0.stop(); } catch (e) {} } }
+$('#micBtn').onclick = () => {
+  if (rec0) return micStop();
+  try {
+    rec0 = new SRx(); rec0.lang = 'es-AR'; rec0.interimResults = true; rec0.continuous = true; vozBase = $('#vozTxt').value ? $('#vozTxt').value + ' ' : '';
+    rec0.onresult = (e) => { let s = ''; for (const r of e.results) s += r[0].transcript; $('#vozTxt').value = vozBase + s; };
+    rec0.onerror = (e) => { $('#vozMsg').textContent = e.error === 'not-allowed' ? 'Falta el permiso del micrófono.' : e.error === 'network' ? 'El dictado necesita conexión.' : 'No pude escuchar (' + e.error + ').'; };
+    rec0.onend = () => { rec0 = null; $('#micBtn').setAttribute('aria-pressed', 'false'); $('#micBtn').textContent = 'Hablar'; };
+    rec0.start(); $('#micBtn').setAttribute('aria-pressed', 'true'); $('#micBtn').textContent = 'Escuchando… tocá para cortar'; $('#vozMsg').textContent = '';
+  } catch (e) { rec0 = null; $('#vozMsg').textContent = 'No pude usar el micrófono: ' + e.message; }
+};
+$('#dVoz').addEventListener('close', micStop);
+$('#vozMan').onclick = () => { const t = $('#vozTxt').value.trim(); $('#dVoz').close(); openRec({ tipo: 'otro', fecha: hoyIso(), nota: t }); };
+$('#vozGo').onclick = async () => {
+  micStop(); const t = $('#vozTxt').value.trim(); if (!t) { $('#vozMsg').textContent = 'Decí o escribí algo primero.'; return; }
+  if (!IA.lista(AI.cfg)) { $('#vozMsg').textContent = 'Para interpretarlo hace falta la IA (Ajustes). Mientras tanto podés cargarlo a mano.'; return; }
+  $('#vozMsg').textContent = 'Interpretando…'; $('#vozGo').disabled = true;
+  try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto(t, hoyIso(), REG.TIPOS)); $('#dVoz').close(); recibirIA(out, 'voz', null); }
+  catch (e) { $('#vozMsg').textContent = e.message + ' Podés cargarlo a mano.'; }
+  $('#vozGo').disabled = false;
+};
+// Foto de un ticket o del tablero
+let fotoPista = 'ticket';
+function pedirFoto(p) { fotoPista = p; if (!IA.lista(AI.cfg)) { $('#rgMsg').textContent = 'Para leer fotos hace falta la IA (Ajustes). Podés cargarlo a mano.'; if (UI.view !== 'reg') setView('reg'); return; } $('#fotoIn').value = ''; $('#fotoIn').click(); }
+$('#fotoIn').onchange = async (ev) => {
+  const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  $('#busyTxt').textContent = 'Leyendo la foto…'; $('#dBusy').showModal();
+  try {
+    const envio = await achicar(f, 1568, 0.85), guardar = await achicar(f, 1024, 0.6);
+    const out = await IA.llamar(AI.cfg, IA.pedidoFoto(await aB64(envio), 'image/jpeg', hoyIso(), REG.TIPOS, fotoPista));
+    $('#dBusy').close(); recibirIA(out, 'foto', guardar);
+  } catch (e) { $('#dBusy').close(); $('#rgMsg').textContent = e.message + ' Podés cargarlo a mano.'; if (UI.view !== 'reg') setView('reg'); }
+};
+function recibirIA(out, origen, foto) {
+  const ent = (out && Array.isArray(out.entradas) ? out.entradas : []).slice(0, 8);
+  if (!ent.length) { $('#rgMsg').textContent = (out && out.comentario ? out.comentario + ' ' : 'No encontré nada para registrar. ') + 'Podés cargarlo a mano.'; if (UI.view !== 'reg') setView('reg'); return; }
+  openRec(null, { cola: ent.map((e) => Object.assign({}, e, { fecha: e.fecha || hoyIso() })), origen, foto, comentario: out.comentario || '' });
+}
+
+// Intervalos de aviso
+function openIv() {
+  const cfg = regCfg(), ks = REG.KEYS.filter((k) => REG.TIPOS[k].grupo === 'mant' || REG.TIPOS[k].grupo === 'tramite');
+  $('#ivList').innerHTML = '<b></b><b class="mute">cada km</b><b class="mute">cada días</b><b class="mute">avisar</b>' + ks.map((k) => { const iv = REG.intervalo(k, cfg); return '<span>' + REG.TIPOS[k].n + '</span><input type="number" min="0" step="500" data-iv="' + k + '" data-f="km" value="' + (iv.km || '') + '" aria-label="' + REG.TIPOS[k].n + ', cada cuántos km"><input type="number" min="0" data-iv="' + k + '" data-f="dias" value="' + (iv.dias || '') + '" aria-label="' + REG.TIPOS[k].n + ', cada cuántos días"><input type="checkbox" data-iv="' + k + '" data-f="avisar"' + (iv.avisar ? ' checked' : '') + ' aria-label="Avisar ' + REG.TIPOS[k].n + '">'; }).join('');
+  $('#dIv').showModal();
+}
+$('#rgIv').onclick = openIv;
+$('#ivList').addEventListener('change', (ev) => {
+  const el = ev.target.closest('[data-iv]'); if (!el) return;
+  const cfg = regCfg(), c = (cfg[el.dataset.iv] = cfg[el.dataset.iv] || {});
+  if (el.dataset.f === 'avisar') c.avisar = el.checked; else c[el.dataset.f] = +el.value > 0 ? +el.value : null;
+  carSet('regcfg', cfg);
+  // el lavado se recalcula enseguida: es el único aviso que no depende de un ticket
+  if (el.dataset.iv === 'lavado' && el.dataset.f === 'dias') { const recs = recsOf(); for (const r of recs) { if (r.tipo === 'lavado' && r.proxAuto) r.proxFecha = c.dias ? REG.addDays(r.fecha, c.dias) : null; } carSet('reg', recs); }
+  UI.regSig = ''; UI.sig = '';
+});
+
+// ---- Ajustes: IA y datos compartidos
+const SH = Object.assign({ on: false, viajes: true, registro: true, opiniones: true, anon: {} }, LS.get('compartir', {}));
+function paintCfg() {
+  $$('[name=iaModo]').forEach((r) => (r.checked = r.value === AI.cfg.modo));
+  $('#iaSrv').hidden = AI.cfg.modo !== 'servidor'; $('#iaKey').hidden = AI.cfg.modo !== 'clave';
+  $('#iaUrl').value = AI.cfg.url; $('#iaCod').value = ''; $('#iaCod').placeholder = AI.cfg.codigo ? 'Código guardado en este dispositivo' : ''; $('#iaClave').value = ''; $('#iaClave').placeholder = AI.cfg.clave ? 'Clave guardada en este dispositivo' : 'sk-ant-…';
+  $('#iaAuto').checked = AI.cfg.auto;
+  $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
+  $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
+}
+function openCfg() { $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+$('#bCfg').onclick = openCfg;
+$$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
+function saveIa() {
+  AI.cfg.modo = ($$('[name=iaModo]').find((r) => r.checked) || {}).value || 'no';
+  AI.cfg.url = $('#iaUrl').value.trim(); if ($('#iaCod').value.trim()) AI.cfg.codigo = $('#iaCod').value.trim(); if ($('#iaClave').value.trim()) AI.cfg.clave = $('#iaClave').value.trim();
+  AI.cfg.auto = $('#iaAuto').checked; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
+  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : IA.lista(AI.cfg) ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
+}
+$('#iaSave').onclick = saveIa;
+$('#iaForget').onclick = () => { AI.cfg.codigo = ''; AI.cfg.clave = ''; AI.cfg.modo = 'no'; LS.set('ia', AI.cfg); UI.sig = ''; paintCfg(); $('#iaMsg').textContent = 'Listo: no queda ninguna clave ni código en este dispositivo.'; };
+$('#iaVer').onclick = () => { const p = $('#iaPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(IA.limpiar(armarContexto()), null, 1); };
+$('#iaTest').onclick = async () => {
+  saveIa(); if (!IA.lista(AI.cfg)) return;
+  $('#iaMsg').textContent = 'Probando…';
+  try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto('ayer lavé el auto, 8 mil pesos', hoyIso(), REG.TIPOS)); $('#iaMsg').textContent = out && out.entradas && out.entradas[0] && out.entradas[0].tipo === 'lavado' ? 'Funciona: la IA entendió la frase de prueba.' : 'La IA contestó, pero no como esperaba: ' + JSON.stringify(out).slice(0, 200); }
+  catch (e) { $('#iaMsg').textContent = e.message; }
+};
+// Paquete para compartir: datos del auto, sin identificadores, sólo lo que el usuario tildó
+function paquete() {
+  const car = curCar(); if (!car || car === 'simulador') return null;
+  if (!SH.anon[car]) { const a = new Uint8Array(12); crypto.getRandomValues(a); SH.anon[car] = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); LS.set('compartir', SH); }
+  const st = hlLoad(car), info = st.info || {}, p = { app: 'Foxio Car Diagnostics', version: APP_VERSION, instrucciones_ia: IA.PROMPT_V, anon: SH.anon[car], consentimiento: true, creado: new Date().toISOString(), auto: { modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc } };
+  if (SH.viajes) { p.salud = { estado: SALUD.evaluate(st), viajes: st.trips, casos: st.events.map((e) => ({ t: e.t, tipo: e.tipo, km: e.km, codigos: e.codigos, antes: e.antes })) }; p.viajes = LS.get('viajes:' + car, []); p.motor = LS.get('motor:' + car, null); p.cruces = LS.get('eventos:' + car, []).map((e) => ({ t: e.t, codigo: e.codigo, golpe: !!e.hipotesis })); }
+  if (SH.registro) p.registro = recsOf().map((r) => ({ tipo: r.tipo, fecha: r.fecha, km: r.km, costo: r.costo, litros: r.litros, proxKm: r.proxKm, proxFecha: r.proxFecha, origen: r.origen }));
+  if (SH.opiniones) p.opiniones = LS.get('opiniones', []).map((o) => ({ t: o.t, v: o.v, que: o.que, voto: o.voto, motivos: o.motivos, numero: o.numero, estado: o.estado }));
+  return IA.limpiar(p);
+}
+const saveSh = () => { SH.on = $('#shOn').checked; SH.viajes = $('#shViajes').checked; SH.registro = $('#shReg').checked; SH.opiniones = $('#shOp').checked; if (SH.on && !SH.desde) SH.desde = new Date().toISOString(); LS.set('compartir', SH); paintCfg(); };
+['#shOn', '#shViajes', '#shReg', '#shOp'].forEach((id) => ($(id).onchange = saveSh));
+$('#shVer').onclick = () => { const p = $('#shPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(paquete(), null, 1) || 'Elegí un auto primero.'; };
+$('#shSend').onclick = async () => {
+  const p = paquete(); if (!p) { $('#shMsg').textContent = 'Elegí un auto primero.'; return; }
+  if (!(AI.cfg.url && AI.cfg.codigo)) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })); a.download = 'foxio-datos-' + p.anon.slice(0, 6) + '.json'; document.body.appendChild(a); a.click(); a.remove(); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
+  $('#shMsg').textContent = 'Enviando…';
+  try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AI.cfg.codigo }, body: JSON.stringify(p) }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Enviado. Gracias.' : 'No se pudo enviar: ' + (j.error || r.status); if (r.ok) { SH.ultimo = Date.now(); LS.set('compartir', SH); } }
+  catch (e) { $('#shMsg').textContent = 'No se pudo enviar: sin conexión con el servidor.'; }
+};
+$('#shDel').onclick = async () => {
+  const car = curCar(), anon = SH.anon[car];
+  SH.on = false; LS.set('compartir', SH); paintCfg();
+  if (!anon || !SH.ultimo || !(AI.cfg.url && AI.cfg.codigo)) { $('#shMsg').textContent = 'Consentimiento retirado. Desde este teléfono no se había enviado nada al servidor.'; return; }
+  try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos/' + anon, { method: 'DELETE', headers: { Authorization: 'Bearer ' + AI.cfg.codigo } }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Consentimiento retirado y datos borrados del servidor (' + (j.borrados || 0) + ' envíos).' : 'Consentimiento retirado, pero el servidor no pudo borrar: ' + (j.error || r.status) + '. Identificador: ' + anon; if (r.ok) { delete SH.anon[car]; LS.set('compartir', SH); } }
+  catch (e) { $('#shMsg').textContent = 'Consentimiento retirado, pero no hay conexión con el servidor para borrar lo enviado. Probá de nuevo con señal. Identificador: ' + anon; }
+};
+setView('home');
+
+
 // ---------- Eventos ----------
 $('#bConn').onclick = () => { S.manualOff = false; connect(false, false); };
 $('#bAll').onclick = () => connect(false, true);
@@ -2166,7 +3081,7 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone };
 }
 
 </script>

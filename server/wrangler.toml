@@ -1,0 +1,14 @@
+name = "foxio-ia"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ORIGENES = "https://f-o-x-i-o.github.io"
+MODELO = "claude-opus-5-5"
+TOPE_DIARIO = "200"
+# DATOS_REPO = "f-o-x-i-o/obd-datos"   # repo privado donde caen los datos compartidos (opcional)
+
+# Tope diario por código de acceso (opcional): crear con `wrangler kv namespace create TOPES` y pegar el id
+# [[kv_namespaces]]
+# binding = "TOPES"
+# id = "..."

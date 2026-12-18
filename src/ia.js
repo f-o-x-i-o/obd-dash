@@ -1,0 +1,199 @@
+// IA de Foxio: qué se le manda a Claude, qué se le pide y cómo se revisa lo que contesta.
+// Lógica pura salvo llamar(), que recibe fetch (pruebas: node src/test_ia.js).
+// Regla de la casa: la IA explica lo que la app ya sabe. No diagnostica, no da plazos de falla y no dice que el auto está sano.
+const IA = (() => {
+  const MODELO = 'claude-opus-5-5';
+  const API = 'https://api.anthropic.com/v1/messages';
+  const VERSION = '2026-10-21';
+  const BETA = 'server-side-fallback-2026-07-01'; // si el modelo declina un pedido, la API lo reintenta en otro modelo
+  const PROMPT_V = 'p1'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
+
+  // ---- 1. Privacidad: nada que identifique al auto o a la persona sale del teléfono
+  const VIN = /\b[A-HJ-NPR-Z0-9]{17}\b/g;
+  const PROHIBIDAS = new Set(['vin', 'lat', 'lon', 'lng', 'latitud', 'longitud', 'gps', 'posicion', 'patente', 'dominio', 'token', 'clave']);
+  function limpiar(x) {
+    if (typeof x === 'string') return x.replace(VIN, '[vin]');
+    if (Array.isArray(x)) return x.map(limpiar);
+    if (x && typeof x === 'object') { const o = {}; for (const k in x) { if (!PROHIBIDAS.has(k.toLowerCase())) o[k] = limpiar(x[k]); } return o; }
+    return x;
+  }
+
+  // ---- 2. Viaje: distancia, golpes, frenadas y cruces entre códigos nuevos, acelerómetro y velocidad
+  // rows: filas del registro {t, p, v}. p es el PID en hexadecimal, 'ACC', 'GPS' o 'DTC'.
+  // Los umbrales de golpe y frenada son de sentido común y NO están validados con datos.
+  const GOLPE = 6, FRENADA = 3.5; // m/s²
+  function viaje(rows) {
+    const vel = [], acc = [], dtc = [];
+    for (const r of rows || []) {
+      if (r.p === '0D' || r.p === 13) { if (typeof r.v === 'number') vel.push([r.t, r.v]); }
+      else if (r.p === 'ACC') { const a = String(r.v).split(' ').map(Number); if (a.length >= 6) acc.push([r.t, Math.hypot(a[3], a[4], a[5])]); }
+      else if (r.p === 'DTC') dtc.push([r.t, String(r.v)]);
+    }
+    vel.sort((a, b) => a[0] - b[0]); acc.sort((a, b) => a[0] - b[0]); dtc.sort((a, b) => a[0] - b[0]);
+    let km = 0, frenadas = 0, enFrenada = false;
+    for (let i = 1; i < vel.length; i++) {
+      const dt = (vel[i][0] - vel[i - 1][0]) / 1000;
+      if (dt <= 0 || dt > 5) { enFrenada = false; continue; }
+      km += ((vel[i][1] + vel[i - 1][1]) / 2) * dt / 3600;
+      const dec = (vel[i - 1][1] - vel[i][1]) / 3.6 / dt;
+      if (dec > FRENADA && dt >= 0.5) { if (!enFrenada) frenadas++; enFrenada = true; } else enFrenada = false;
+    }
+    const golpes = []; // un golpe por segundo como mucho
+    for (const [t, m] of acc) { if (m > GOLPE && (!golpes.length || t - golpes[golpes.length - 1] > 1000)) golpes.push(t); }
+    const velEn = (t) => { let b = null; for (const p of vel) { if (Math.abs(p[0] - t) <= 5000 && (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t))) b = p; } return b ? b[1] : null; };
+    // Códigos que aparecen durante el viaje (no los que ya estaban al conectar)
+    const cruces = [];
+    let prev = dtc.length ? new Set(dtc[0][1].split(',').filter(Boolean)) : new Set();
+    for (let i = 1; i < dtc.length; i++) {
+      const cur = new Set(dtc[i][1].split(',').filter(Boolean)), t = dtc[i][0], tPrev = dtc[i - 1][0];
+      for (const c of cur) {
+        if (prev.has(c)) continue;
+        // la app relee los códigos cada tanto: el código apareció entre tPrev y t
+        const g = golpes.filter((x) => x >= tPrev - 30000 && x <= t);
+        const v = velEn(t);
+        cruces.push({ t, codigo: c, golpe: g.length > 0, golpes: g.length, velocidad: v, siguio: v != null ? v > 5 : null, ventana_s: Math.round((t - tPrev) / 1000) });
+      }
+      prev = cur;
+    }
+    const t0 = vel.length ? vel[0][0] : null, t1 = vel.length ? vel[vel.length - 1][0] : null;
+    return { km: +km.toFixed(2), min: t0 != null ? +((t1 - t0) / 60000).toFixed(1) : 0, golpes: golpes.length, frenadas, conAcc: acc.length > 0, cruces };
+  }
+  // Texto de un cruce: siempre hipótesis
+  function textoCruce(c, textoCodigo) {
+    const cod = c.codigo + (textoCodigo ? ' (' + textoCodigo + ')' : '');
+    if (c.golpe) return 'Apareció el código ' + cod + '. En el rato anterior el teléfono registró ' + (c.golpes > 1 ? c.golpes + ' golpes fuertes' : 'un golpe fuerte') + (c.siguio ? ' y el auto siguió andando (' + Math.round(c.velocidad) + ' km/h)' : c.siguio === false ? ' y el auto estaba casi detenido' : '') + '. Puede estar relacionado (un pozo, por ejemplo) o ser casualidad: es una hipótesis, no está comprobada.';
+    return 'Apareció el código ' + cod + (c.velocidad != null ? ' con el auto a ' + Math.round(c.velocidad) + ' km/h' : '') + '. El teléfono no registró golpes en ese rato.';
+  }
+
+  // ---- 3. Semáforo y textos fijos: reglas, sin IA. Es lo que se ve sin señal o sin IA configurada.
+  // ctx: ver app.js armarContexto(). estado: rojo, amarillo, verde, gris.
+  function semaforo(ctx) {
+    const m = ctx.motor || {}, s = ctx.salud || {}, rojo = [], ama = [];
+    if (m.testigo) rojo.push('El testigo de motor está encendido.');
+    if ((m.guardados || []).length) rojo.push('El auto tiene ' + (m.guardados.length === 1 ? 'un código de falla guardado' : m.guardados.length + ' códigos de falla guardados') + ': ' + m.guardados.map((c) => c.codigo).join(', ') + '.');
+    for (const a of ctx.alarmas || []) (a.grave ? rojo : ama).push(a.texto);
+    if ((m.pendientes || []).length) ama.push('Hay ' + (m.pendientes.length === 1 ? 'una falla detectada' : m.pendientes.length + ' fallas detectadas') + ' sin confirmar: ' + m.pendientes.map((c) => c.codigo).join(', ') + '.');
+    for (const n of s.numeros || []) { if (n.estado === 'cambió' || n.estado === 'fuera de rango') ama.push('Salud del auto: ' + n.nombre.toLowerCase() + ' ' + n.estado + '.'); }
+    for (const v of ctx.vencimientos || []) { if (v.estado === 'vencido') ama.push(v.nombre + ': ' + v.texto + '.'); }
+    const sinDatos = !m.leido && !(s.viajes > 0) && !(ctx.registros > 0);
+    const estado = rojo.length ? 'rojo' : ama.length ? 'amarillo' : sinDatos ? 'gris' : 'verde';
+    return { estado, rojo, amarillo: ama };
+  }
+  const TITULO = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' };
+  function fijo(ctx) {
+    const sm = semaforo(ctx), m = ctx.motor || {}, s = ctx.salud || {}, p = [], hacer = [];
+    if (sm.estado === 'gris') {
+      p.push('Conectá el adaptador y salí a andar: con cada viaje la app aprende cómo se comporta tu auto. También podés cargar el mantenimiento y los gastos en Registro.');
+    } else {
+      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un taller de confianza y mostrá los códigos (están en Bajo el capó, Códigos de falla).'); }
+      if (sm.amarillo.length) p.push(sm.amarillo.join(' '));
+      if (!sm.rojo.length && !sm.amarillo.length) p.push('La app no tiene avisos' + (m.leido ? ': sin códigos de falla la última vez que se conectó (' + m.leido + ')' : '') + '. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
+      if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Un aviso de Salud dice que algo cambió, no qué se rompió. Conviene hacerlo revisar.');
+      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('Salud del auto todavía está aprendiendo (' + (s.viajes || 0) + ' viajes analizados). Mientras aprende no avisa nada.');
+    }
+    const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
+    if (prox.length) p.push('Se acerca: ' + prox.map((v) => v.nombre.toLowerCase() + ' (' + v.texto + ')').join('; ') + '.');
+    for (const v of (ctx.vencimientos || []).filter((x) => x.estado === 'vencido')) hacer.push(v.tipo === 'lavado' ? 'Toca lavar el auto.' : 'Ponete al día con: ' + v.nombre.toLowerCase() + '.');
+    const hip = (ctx.eventos || []).filter((e) => e.hipotesis).slice(0, 2).map((e) => e.texto);
+    return { titular: TITULO[sm.estado], parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: hip, origen: 'reglas' };
+  }
+
+  // ---- 4. Instrucciones para Claude
+  const LIMITES = [
+    'Salud del auto da avisos de cambio, no diagnósticos: un aviso dice que algo cambió, no qué se rompió.',
+    'No hay anticipación medida: nunca digas cuándo ni en cuántos km o días va a fallar algo.',
+    'Que no haya avisos no quiere decir que el auto esté sano. Nunca digas que el auto está sano, perfecto o sin problemas.',
+    'Salud del auto no cubre catalizador, sondas, encendido, caja ni frenos.',
+    'Los cruces entre códigos, golpes del acelerómetro y velocidad no están probados: presentalos siempre como hipótesis y decí que pueden ser casualidad.',
+    'Los vencimientos de mantenimiento salen de lo que cargó el usuario y de intervalos típicos: son recordatorios, no certezas.'
+  ];
+  const SYS_RESUMEN = 'Sos el asistente de Foxio Car Diagnostics, una app argentina que lee datos OBD2 del auto y lleva su mantenimiento y sus gastos. ' +
+    'Le escribís a una persona que no sabe de autos. Recibís un JSON con lo que la app sabe hoy. Tu trabajo es explicarlo en lenguaje llano, en español rioplatense (vos), corto y sin tecnicismos: ' +
+    'si nombrás un código de falla, decí en palabras simples a qué se refiere.\n\n' +
+    'Usá únicamente lo que está en el JSON. Si un dato falta, decí que la app no lo sabe; no lo completes con lo que suele pasar. No inventes causas, precios ni piezas.\n\n' +
+    'Límites de lo que la app sabe (respetalos siempre, porque si no la app promete algo que no puede cumplir):\n- ' + LIMITES.join('\n- ') + '\n\n' +
+    'Formato: titular de hasta 8 palabras; 1 a 3 párrafos cortos (lo más importante primero); que_hacer con 0 a 3 acciones concretas y prudentes (ante códigos de falla o testigo encendido, sugerí un taller); ' +
+    'hipotesis sólo si el JSON trae eventos marcados como hipótesis, y cada una tiene que decir que no está comprobada. Sin emojis ni markdown.';
+  const ESQ_RESUMEN = {
+    type: 'object', additionalProperties: false, required: ['titular', 'parrafos', 'que_hacer', 'hipotesis'],
+    properties: { titular: { type: 'string' }, parrafos: { type: 'array', items: { type: 'string' } }, que_hacer: { type: 'array', items: { type: 'string' } }, hipotesis: { type: 'array', items: { type: 'string' } } }
+  };
+  const nul = (t) => ({ anyOf: [{ type: t }, { type: 'null' }] });
+  const ESQ_REGISTRO = (tipos) => ({
+    type: 'object', additionalProperties: false, required: ['entradas', 'legible', 'comentario'],
+    properties: {
+      entradas: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['tipo', 'fecha', 'km', 'costo', 'litros', 'lugar', 'nota', 'proxKm', 'proxFecha'],
+        properties: { tipo: { type: 'string', enum: tipos }, fecha: nul('string'), km: nul('number'), costo: nul('number'), litros: nul('number'), lugar: nul('string'), nota: nul('string'), proxKm: nul('number'), proxFecha: nul('string') } } },
+      legible: { type: 'boolean' }, comentario: { type: 'string' }
+    }
+  });
+  const sysRegistro = (hoy, tipos) => 'Convertís lo que dice o fotografía el dueño de un auto en entradas para el registro de mantenimiento y gastos de la app Foxio (Argentina). Hoy es ' + hoy + '.\n' +
+    'Tipos posibles: ' + tipos.map((t) => t.k + ' (' + t.n + ')').join(', ') + '.\n' +
+    'Reglas: una entrada por cada cosa hecha o pagada. Fechas en formato AAAA-MM-DD ("hoy", "ayer", "el martes" se resuelven contra la fecha de hoy; si no hay fecha, null). ' +
+    'km es el kilometraje del auto en ese momento; costo en pesos, sin signos; litros sólo para combustible. proxKm y proxFecha sólo si el texto o el ticket lo dicen de forma explícita (por ejemplo "próximo cambio a los 85.000 km"). ' +
+    'Copiá únicamente lo que se ve o se dice: si un dato no está, va null; no lo estimes. En una foto de un tablero, devolvé una sola entrada de tipo odometro con el km total (no el parcial ni la autonomía). ' +
+    'Si la foto no se lee o no tiene que ver con un auto, devolvé entradas vacío y legible false. En comentario, una frase corta en español rioplatense con lo que no pudiste leer o lo que conviene revisar.';
+
+  const base = (system, content, schema, effort) => ({
+    model: MODELO, max_tokens: 16000, fallbacks: 'default', system,
+    output_config: { effort, format: { type: 'json_schema', schema } },
+    messages: [{ role: 'user', content }]
+  });
+  const tiposLista = (TIPOS) => Object.keys(TIPOS).map((k) => ({ k, n: TIPOS[k].n }));
+  function pedidoResumen(ctx) { return base(SYS_RESUMEN, JSON.stringify(limpiar(ctx)), ESQ_RESUMEN, 'medium'); }
+  function pedidoTexto(texto, hoy, TIPOS) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
+  function pedidoFoto(b64, mime, hoy, TIPOS, pista) {
+    const t = tiposLista(TIPOS);
+    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.' }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
+  }
+
+  // ---- 5. Llamada. cfg: { modo: 'servidor' | 'clave' | 'no', url, codigo, clave }
+  const lista = (cfg) => !!cfg && ((cfg.modo === 'servidor' && !!cfg.url && !!cfg.codigo) || (cfg.modo === 'clave' && !!cfg.clave));
+  async function llamar(cfg, body, fetchFn) {
+    if (!lista(cfg)) throw new Error('La IA no está configurada.');
+    const f = fetchFn || fetch;
+    const viaServidor = cfg.modo === 'servidor';
+    const headers = viaServidor
+      ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.codigo }
+      : { 'Content-Type': 'application/json', 'x-api-key': cfg.clave, 'anthropic-version': VERSION, 'anthropic-beta': BETA, 'anthropic-dangerous-direct-browser-access': 'true' };
+    let r;
+    try { r = await f(viaServidor ? cfg.url.replace(/\/+$/, '') + '/ia' : API, { method: 'POST', headers, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Sin conexión con la IA.'); }
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      const det = j && j.error && (j.error.message || j.error) ? ' (' + String(j.error.message || j.error).slice(0, 120) + ')' : '';
+      throw new Error((r.status === 401 || r.status === 403 ? (viaServidor ? 'El servidor no aceptó el código de acceso' : 'La clave de la IA no es válida') : r.status === 429 ? 'Demasiados pedidos a la IA: probá en un rato' : r.status === 529 || r.status >= 500 ? 'La IA está ocupada: probá en un rato' : 'La IA respondió ' + r.status) + det);
+    }
+    return leer(j);
+  }
+  // Saca el JSON de la respuesta. Primero mira por qué terminó.
+  function leer(j) {
+    if (!j || !Array.isArray(j.content)) throw new Error('Respuesta de la IA sin contenido.');
+    if (j.stop_reason === 'refusal') throw new Error('La IA no quiso responder este pedido.');
+    if (j.stop_reason === 'max_tokens') throw new Error('La respuesta de la IA quedó cortada.');
+    const txt = j.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    try { return JSON.parse(txt); } catch (e) { throw new Error('La IA no devolvió datos válidos.'); }
+  }
+
+  // ---- 6. Revisión de lo que escribió la IA antes de mostrarlo. Si algo no pasa, se muestra el texto por reglas.
+  const VETOS = [
+    [/\b(va|van|vas) a (fallar|romper\w*|fundir\w*|dejar de (andar|funcionar))/i, 'predice una falla'],
+    [/\b(fall\w+|romp\w+|durar\w*|aguant\w+|quedan?)\b[^.]{0,50}\b(en|dentro de|unos|unas|otros|otras)\s+\d[\d.]*\s*(km|kil[oó]metros|d[ií]as|semanas|meses)\b[^.]{0,30}\b(de vida|antes de (fallar|romper))/i, 'da un plazo de falla'],
+    [/\b(est[aá]|anda|funciona|se encuentra)\s+(sano|perfecto|impecable|en perfecto estado|en excelente estado|sin (ning[uú]n )?problemas?)\b/i, 'dice que el auto está sano'],
+    [/\bno tiene (ning[uú]n|ninguna)? ?(fallas?|problemas?)\b/i, 'dice que no hay fallas'],
+    [/\b(el problema|la falla|la causa) es\b/i, 'afirma una causa'],
+    [/\bcon (toda )?seguridad\b|\bsin dudas?\b/i, 'afirma con certeza']
+  ];
+  function revisar(res) {
+    const motivos = [];
+    if (!res || typeof res.titular !== 'string' || !Array.isArray(res.parrafos) || !res.parrafos.length) return { ok: false, motivos: ['formato'] };
+    const todo = [res.titular].concat(res.parrafos, res.que_hacer || [], res.hipotesis || []).join(' \n ');
+    for (const [re, m] of VETOS) { if (re.test(todo)) motivos.push(m); }
+    for (const h of res.hipotesis || []) { if (!/hip[oó]tesis|no est[aá] comprobad|puede ser casualidad|podr[ií]a/i.test(h)) motivos.push('hipótesis presentada como hecho'); }
+    if (todo.length > 2500) motivos.push('demasiado largo');
+    return { ok: !motivos.length, motivos };
+  }
+
+  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
+})();
+if (typeof module !== 'undefined') module.exports = IA;

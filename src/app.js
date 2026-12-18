@@ -642,8 +642,13 @@ const REC = Object.assign({ auto: true, every: 60, gps: false, acc: false }, LS.
 function idb() {
   if (DB.db) return Promise.resolve(DB.db);
   return new Promise((res, rej) => {
-    const r = indexedDB.open('obd-dash', 1);
-    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('sessions', { keyPath: 'id' }); d.createObjectStore('rows', { autoIncrement: true }).createIndex('s', 's'); };
+    const r = indexedDB.open('obd-dash', 2);
+    r.onupgradeneeded = () => {
+      const d = r.result, has = (n) => d.objectStoreNames.contains(n);
+      if (!has('sessions')) d.createObjectStore('sessions', { keyPath: 'id' });
+      if (!has('rows')) d.createObjectStore('rows', { autoIncrement: true }).createIndex('s', 's');
+      if (!has('fotos')) d.createObjectStore('fotos', { keyPath: 'id' }); // fotos de tickets del registro
+    };
     r.onsuccess = () => { DB.db = r.result; res(DB.db); };
     r.onerror = () => rej(r.error);
   });
@@ -668,7 +673,7 @@ async function flush() {
   try { await tx(['rows', 'sessions'], 'readwrite', (t) => { const r = t.objectStore('rows'); for (const x of rows) r.add(x); t.objectStore('sessions').put(sess); }); } catch (e) { setStatus('Error al guardar el registro: ' + e.message, 'warn'); }
 }
 setInterval(flush, 2000);
-async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) healthTrip(se).catch(() => {}); if (S.car === 'simulador') { S.car = null; paintCarSel(); } }
+async function endSession() { stopGps(); stopAcc(); await flush(); const se = DB.sess; DB.sess = null; if (se) { healthTrip(se).catch(() => {}); tripDone(se).catch(() => {}); } if (S.car === 'simulador') { S.car = null; paintCarSel(); } }
 // Acelerómetro: promedio de ventanas de 100 ms (10 filas por segundo)
 let accSum = null, accTimer = null;
 function onMotion(e) {
@@ -804,7 +809,8 @@ function paintHealth() {
     const r = ev[k];
     const det = r.detalle || (r.estado === 'normal' ? 'Dentro de lo habitual para este auto. Puede ver cambios de ' + String(r.ve).replace('.', ',') + ' ' + r.unit + ' o más.'
       : r.estado === 'sin datos' ? (k === 'caudal' ? 'El auto no informa caudal de aire, o todavía no hubo viajes válidos.' : k === 'temp' ? 'Hace falta un viaje de 30 minutos o más.' : 'Todavía no hubo viajes válidos.') : '');
-    return '<div class="hc" data-s="' + esc(r.estado) + '"><b>' + esc(r.name) + '</b><span class="st">' + esc(r.estado[0].toUpperCase() + r.estado.slice(1)) + '</span>' + hlSpark(r) + '<span class="note">' + esc(det) + '</span></div>';
+    return '<div class="hc" data-s="' + esc(r.estado) + '"><b>' + esc(r.name) + '</b><span class="st">' + esc(r.estado[0].toUpperCase() + r.estado.slice(1)) + '</span>' + hlSpark(r) + '<span class="note">' + esc(det) + '</span>' +
+      (!HL.demo && (r.estado === 'cambió' || r.estado === 'fuera de rango') ? '<span class="row"><span class="note">¿El aviso tenía razón?</span><button class="ghost" data-hlv="1" data-k="' + k + '">Sí</button><button class="ghost" data-hlv="-1" data-k="' + k + '">No</button><button class="ghost" data-hlv="0" data-k="' + k + '">No sé todavía</button></span>' : '') + '</div>';
   }).join('');
   $('#hlModel').value = info.modelo || ''; $('#hlYear').value = info.anio || ''; $('#hlKm').value = info.km || ''; $('#hlGnc').checked = !!info.gnc;
   ['#hlModel', '#hlYear', '#hlKm', '#hlGnc', '#hlEvAdd', '#hlEvText', '#hlEvType'].forEach((id) => ($(id).disabled = !!HL.demo));
@@ -814,7 +820,8 @@ function openHealth() { HL.demo = null; $('#hlMsg').textContent = ''; paintHealt
 function saveHealthInfo() {
   if (HL.demo) return;
   const st = hlLoad(hlVin());
-  st.info = { modelo: $('#hlModel').value.trim(), anio: +$('#hlYear').value || null, km: +$('#hlKm').value || null, gnc: $('#hlGnc').checked };
+  const km = +$('#hlKm').value || null, old = st.info || {};
+  st.info = { modelo: $('#hlModel').value.trim(), anio: +$('#hlYear').value || null, km, kmT: km && km !== old.km ? Date.now() : old.kmT || null, gnc: $('#hlGnc').checked };
   LS.set(hlKey(hlVin()), st); HL.eval = null; paintHealth();
 }
 ['#hlModel', '#hlYear', '#hlKm', '#hlGnc'].forEach((id) => ($(id).onchange = saveHealthInfo));
@@ -842,6 +849,12 @@ $('#hlDemo').addEventListener('click', (ev) => {
   setTimeout(() => { HL.demo = SALUD.demoState(b.dataset.hldemo); HL.demo.escenario = b.dataset.hldemo; paintHealth(); }, 30);
 });
 $('#bHealth').onclick = openHealth;
+$('#hlCards').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-hlv]'); if (!b) return;
+  const r = SALUD.evaluate(hlState())[b.dataset.k];
+  opinar({ que: 'salud', numero: b.dataset.k, estado: r.estado, voto: +b.dataset.hlv });
+  $('#hlMsg').textContent = 'Anotado, gracias. Sirve para medir qué tan seguido acierta.';
+});
 
 // ---------- Autos: cada auto guarda lo suyo (salud, datos propios, datos que informa) ----------
 // Clave del auto: el VIN si el auto lo informa (0902, o 22F190 en autos como el Chery Tiggo).
@@ -868,7 +881,7 @@ function setCar(key, why) {
   S.car = key; if (key !== 'sin-vin') LS.set('lastCar', key);
   if (S.t && S.t.dev && key !== 'sin-vin' && !S.vin) { CARS.byDev[S.t.dev.id] = key; saveCars(); }
   if (DB.sess && !DB.sess.simulador && DB.sess.car !== key) { DB.sess.car = key; tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(Object.assign({}, DB.sess))).catch(() => {}); }
-  HL.eval = null; paintCarSel(); paintStatus();
+  HL.eval = null; paintCarSel(); paintStatus(); if (typeof UI !== 'undefined') { UI.sig = ''; UI.regSig = ''; homeTick(); }
   if (changed && S.connected && !S.demo) applyProfile().then(buildGrid).catch(() => {}); // datos propios de ese auto
 }
 // Al conectar: decide qué auto es. Devuelve true si hay que preguntar.
@@ -1009,7 +1022,9 @@ async function runOp(c) {
       } finally { S.pause--; }
       return { re, ok: true, resultados: results };
     }
-    default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set', 'salud'] };
+    case 'registro': { const recs = recsOf(), k = kmNow(); return { re, ok: true, km: k, entradas: recs, vencimientos: REG.vencimientos(recs, regCfg(), hoyIso(), k ? k.km : null), gastos: REG.gastos(recs, hoyIso(), 12) }; }
+    case 'inicio': { const ctx = IA.limpiar(armarContexto()); return { re, ok: true, contexto: ctx, semaforo: IA.semaforo(ctx), texto_fijo: IA.fijo(ctx), texto_ia: carLS('resumen', null), opiniones: LS.get('opiniones', []).slice(-50) }; }
+    default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set', 'salud', 'registro', 'inicio'] };
   }
 }
 async function reply(obj) {
@@ -1071,6 +1086,8 @@ function saveBridge() {
   paintBridge(); bridgeTick();
 }
 
+/*HOME*/
+
 // ---------- Eventos ----------
 $('#bConn').onclick = () => { S.manualOff = false; connect(false, false); };
 $('#bAll').onclick = () => connect(false, true);
@@ -1106,5 +1123,5 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone };
 }

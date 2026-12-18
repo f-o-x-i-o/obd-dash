@@ -58,8 +58,8 @@ button.ghost{background:transparent}
     <button id="bConn" class="pri">Conectar adaptador</button>
     <button id="bAll" class="ghost" title="Muestra todos los dispositivos Bluetooth, por si el adaptador tiene otro nombre">Ver todos</button>
     <button id="bDemo" class="ghost">Probar con simulador</button>
-    <button id="bHealth" class="ghost">Salud del auto</button>
     <button id="bCarSel" class="ghost">Auto: —</button>
+    <button id="bCfg" class="ghost">Ajustes</button>
     <button id="bDisc" hidden>Desconectar</button>
   </div>
 </div></header>
@@ -71,9 +71,89 @@ button.ghost{background:transparent}
 .al>div{flex:1}.al b{display:block;font:600 18px/1.2 var(--num)}.al span{display:block;font-size:14px}
 .al button{min-height:40px;background:transparent;border-color:currentColor;color:inherit;flex:none}
 </style>
-<div id="alerts" role="alert" hidden></div>
 <p id="st" role="status">Cargando…</p>
 <div id="claudeBusy" hidden>Claude está usando el adaptador…</div>
+
+<style>
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+.tabs button{flex:1;border:0;border-radius:0;background:none;min-height:48px;padding:0 6px;color:var(--mute);font:600 17px var(--num);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+body:not([data-view=capo]) #bAll{display:none}
+.view{padding-bottom:40px}
+.ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sem{display:flex;gap:16px;align-items:center;margin:18px 0 6px;padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.sem .luz{width:58px;height:58px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--line);color:#0f1316}
+.sem .luz .ic{width:34px;height:34px;stroke-width:2.2}
+.sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
+.sem[data-e=rojo]{border-color:#7a2a2a}.sem[data-e=amarillo]{border-color:#6b5320}
+.sem h2{margin:0;font:700 clamp(24px,6vw,32px)/1.1 var(--num)}.sem p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.txt{margin:14px 0;font-size:17px;line-height:1.55}
+.txt h3{margin:0 0 6px;font:600 20px/1.2 var(--num)}
+.txt p{margin:0 0 10px}.txt ul{margin:0 0 10px;padding-left:20px}.txt li{margin:4px 0}
+.txt .hip{border-left:3px solid var(--warn);padding:6px 12px;background:var(--panel);border-radius:0 10px 10px 0;font-size:15px;margin:0 0 10px}
+.txt .src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:13px}
+.txt .src button{min-height:36px;padding:0 12px;font-size:14px}.txt .src button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px;margin:14px 0}
+.card{text-align:start;display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:122px;height:auto}
+.card .hd{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.card b{font:600 22px/1.15 var(--num);overflow-wrap:anywhere}.card small{color:var(--mute);font-size:13px;line-height:1.3}
+.card[data-s=ok] .ic{color:var(--ok)}.card[data-s=warn] .ic{color:var(--warn)}.card[data-s=err] .ic{color:var(--err)}
+.card svg.bars{width:100%;height:30px;margin-top:2px}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.quick button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:56px;font-weight:600}
+.due{list-style:none;padding:0;margin:0}.due li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.due li>div{flex:1 1 200px}.due .dot{width:12px;height:12px;border-radius:50%;background:var(--ok);flex:none}
+.due li[data-e=pronto] .dot{background:var(--warn)}.due li[data-e=vencido] .dot{background:var(--err)}.due li[data-e="sin registro"] .dot{background:var(--line)}
+.due button{min-height:38px;padding:0 12px;font-size:14px}
+.rub{display:grid;grid-template-columns:minmax(90px,auto) 1fr auto;gap:6px 10px;align-items:center;font-size:15px;margin:8px 0}
+.rub i{display:block;height:10px;border-radius:5px;background:var(--acc);min-width:2px}
+.chart{width:100%;height:150px;display:block}
+.view h3{font:600 20px/1.2 var(--num);margin:22px 0 8px}
+.tot{display:flex;flex-wrap:wrap;gap:6px 26px;margin:6px 0}.tot div b{display:block;font:700 28px/1.1 var(--num)}.tot div span{color:var(--mute);font-size:14px}
+.form textarea{min-height:96px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+.form input[type=date],.form input[type=url]{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
+.form .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dud{background:#40300c;color:#ffecc0;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}
+.dud ul{margin:4px 0 0;padding-left:18px}
+#recFoto img{max-width:100%;max-height:220px;border-radius:10px;display:block}
+.ivs{display:grid;grid-template-columns:1fr 84px 84px auto;gap:6px 8px;align-items:center;font-size:14px}
+.ivs input[type=number]{min-height:40px;width:100%;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ivs input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.form .rad{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:16px}.form .rad input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc)}
+#micBtn[aria-pressed=true]{border-color:var(--err);color:var(--err)}
+</style>
+<nav class="tabs" role="tablist" aria-label="Secciones">
+  <button role="tab" data-view="home" aria-selected="true">Inicio</button>
+  <button role="tab" data-view="reg" aria-selected="false">Registro</button>
+  <button role="tab" data-view="capo" aria-selected="false">Bajo el capó</button>
+</nav>
+
+<section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
+  <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><div><h2 id="hmTit">Cargando…</h2><p id="hmSub"></p></div></div>
+  <div class="txt" id="hmTxt"></div>
+  <div class="cards" id="hmCards"></div>
+  <div class="quick" id="hmQuick"></div>
+  <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano. Los detalles técnicos están en Bajo el capó.</p>
+</div></section>
+
+<section class="view" id="vReg" aria-label="Registro" hidden><div class="wrap">
+  <p class="note" id="rgCar" style="margin-top:16px"></p>
+  <div class="quick" id="rgQuick"></div>
+  <p class="note" id="rgMsg" role="status"></p>
+  <h3>Vencimientos y avisos</h3>
+  <ul class="due" id="rgDue"></ul>
+  <div class="row" style="margin-top:10px"><button class="ghost" id="rgIv">Cada cuánto avisar</button></div>
+  <h3>Gastos</h3>
+  <div class="tot" id="rgTot"></div>
+  <div id="rgChart"></div>
+  <div id="rgRub"></div>
+  <h3>Historial</h3>
+  <div class="tools"><label>Mostrar <select id="rgFil" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Trámites e impuestos</option><option value="gasto">Gastos de uso</option><option value="dato">Lecturas del odómetro</option></select></label><button class="ghost" id="rgCsv">Exportar CSV</button></div>
+  <div id="rgList"></div>
+</div></section>
+
+<div class="view" id="vCapo" hidden>
+<div id="alerts" role="alert" hidden></div>
 
 <style>
 .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
@@ -100,6 +180,7 @@ body[data-conn="0"] .big .num{color:var(--line)}
   <div class="tools">
     <input id="q" type="search" placeholder="Buscar dato (ej. temperatura, 0C, sondas)" aria-label="Buscar dato">
     <label><input id="only" type="checkbox"> Sólo los que informa el auto</label>
+    <button id="bHealth">Salud del auto</button>
     <button id="bCodes">Códigos de falla</button>
     <button id="bLogs">Registros</button>
     <button id="bCsv">Exportar CSV</button>
@@ -137,6 +218,7 @@ footer.foot{border-top:1px solid var(--line);color:var(--mute);font-size:14px;pa
 <footer class="wrap foot">
   Funciona en Chrome para Android y en Chrome o Edge de computadora, con adaptadores ELM327 Bluetooth BLE. Safari y el iPhone no tienen Web Bluetooth. La app sólo lee datos: no borra códigos ni modifica el auto, salvo que lo habilites en el puente.
 </footer>
+</div>
 
 <style>
 dialog{width:min(760px,100% - 24px);max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0}
@@ -268,6 +350,86 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   </div>
 </dialog>
 
+<dialog id="dRec">
+  <div class="dh"><h2 id="recTit">Nueva entrada</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note" id="recIntro"></p>
+    <div class="dud" id="recDud" hidden></div>
+    <div class="form">
+      <label>Qué fue<select id="recTipo"></select></label>
+      <div class="two"><label>Fecha<input type="date" id="recFecha"></label><label>Kilometraje del auto<input type="text" id="recKm" inputmode="numeric" autocomplete="off"></label></div>
+      <div class="two"><label>Costo en pesos<input type="text" id="recCosto" inputmode="decimal" autocomplete="off"></label><label id="recLitL">Litros<input type="text" id="recLitros" inputmode="decimal" autocomplete="off"></label></div>
+      <label>Dónde<input type="text" id="recLugar" autocomplete="off"></label>
+      <label>Detalle<input type="text" id="recNota" autocomplete="off"></label>
+      <div class="two" id="recProx"><label>Próxima vez a los (km)<input type="text" id="recPKm" inputmode="numeric" autocomplete="off"></label><label>Próxima vez el<input type="date" id="recPFecha"></label></div>
+      <p class="note" id="recPNote"></p>
+      <label class="chk" id="recRstL"><input type="checkbox" id="recRst"> Reiniciar la referencia de Salud del auto (lo normal del auto puede haber cambiado)</label>
+      <div id="recFoto"></div>
+      <p class="note" id="recErr" role="alert"></p>
+      <div class="row"><button class="pri" id="recSave">Guardar</button><button class="ghost" id="recSkip" hidden>Descartar esta</button><button class="ghost" id="recDel" hidden>Borrar</button></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dVoz">
+  <div class="dh"><h2>Contale a la app</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note">Decí o escribí lo que hiciste o pagaste. Por ejemplo: "hoy cambié el aceite en el lubricentro, 85 mil pesos, con 75.300 km" o "cargué 40 litros por 60 mil".</p>
+    <div class="form">
+      <textarea id="vozTxt" aria-label="Lo que hiciste o pagaste"></textarea>
+      <div class="row"><button id="micBtn" aria-pressed="false">Hablar</button><button class="pri" id="vozGo">Interpretar</button><button class="ghost" id="vozMan">Cargar a mano</button></div>
+      <p class="note" id="vozMsg" role="status"></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dIv">
+  <div class="dh"><h2>Cada cuánto avisar</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <p class="note">Los valores de arranque son típicos, no los de tu auto: mirá el manual o preguntale a tu mecánico y ajustalos. Si una entrada trae su propio vencimiento (por ejemplo, el ticket del lubricentro), manda ese. Los cambios valen para las entradas nuevas.</p>
+    <div class="ivs" id="ivList"></div>
+  </div>
+</dialog>
+
+<dialog id="dCfg">
+  <div class="dh"><h2>Ajustes</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <h3>Inteligencia artificial</h3>
+    <p class="note">La IA (Claude) escribe el resumen de Inicio y lee lo que le dictás y las fotos de tickets y del tablero. Sin IA la app funciona igual, con textos fijos y carga a mano.</p>
+    <div class="form">
+      <label class="rad"><input type="radio" name="iaModo" value="no"> Sin IA</label>
+      <label class="rad"><input type="radio" name="iaModo" value="servidor"> Servidor de Foxio: la clave vive en el servidor, vos ponés un código de acceso</label>
+      <label class="rad"><input type="radio" name="iaModo" value="clave"> Clave propia de Anthropic: queda guardada sólo en este teléfono</label>
+      <div id="iaSrv" class="form"><label>Dirección del servidor<input type="url" id="iaUrl" placeholder="https://foxio-ia.….workers.dev" autocomplete="off"></label><label>Código de acceso<input type="password" id="iaCod" autocomplete="off"></label></div>
+      <div id="iaKey" class="form"><label>Clave de la API (empieza con sk-ant-)<input type="password" id="iaClave" autocomplete="off"></label><p class="note">Se crea en console.anthropic.com. Cualquiera que use este teléfono desbloqueado podría leerla: poné un límite de gasto en esa cuenta.</p></div>
+      <label class="chk"><input type="checkbox" id="iaAuto"> Actualizar el resumen sola después de cada viaje</label>
+      <div class="row"><button class="pri" id="iaSave">Guardar</button><button class="ghost" id="iaTest">Probar</button><button class="ghost" id="iaVer">Ver qué se manda</button><button class="ghost" id="iaForget">Olvidar clave y código</button></div>
+      <p class="note" id="iaMsg" role="status"></p>
+      <pre class="log" id="iaPre" hidden></pre>
+    </div>
+    <p class="note"><b>Qué se manda a la IA.</b> El estado que ves en Inicio: marca, modelo, año y km si los cargaste, códigos de falla, estados de Salud del auto, vencimientos, total de gastos y cantidad de viajes. Al dictar, el texto; al sacar una foto, la foto. <b>Nunca</b> el VIN ni la ubicación. Las fotos de tickets pueden tener tu nombre o la patente: revisalas antes de mandarlas.</p>
+    <p class="note"><b>Qué no está validado.</b> La lectura de tickets y tableros por foto depende de la foto y del formato de cada comercio: por eso siempre te muestra lo que entendió antes de guardar. Los textos de la IA pasan una revisión automática que descarta plazos de falla y frases como "está sano", pero pueden tener errores.</p>
+
+    <h3>Ayudar a mejorar la app</h3>
+    <p class="note">Hoy los métodos de la app se calibraron con datos públicos, que no alcanzan para medir con cuánta anticipación avisa. Si compartís los datos de tu auto (no los tuyos), se puede medir y mejorar. Es opcional, está apagado y lo podés retirar cuando quieras; la app funciona igual.</p>
+    <div class="form">
+      <label class="chk"><input type="checkbox" id="shOn"> Acepto compartir datos de este auto para mejorar la app</label>
+      <div id="shOpts" class="form">
+        <label class="chk"><input type="checkbox" id="shViajes"> Resúmenes por viaje, avisos y códigos de falla</label>
+        <label class="chk"><input type="checkbox" id="shReg"> Registro de mantenimiento (tipo, fecha, km y costo; sin lugar, detalle ni fotos)</label>
+        <label class="chk"><input type="checkbox" id="shOp"> Mis opiniones sobre los textos y los avisos</label>
+        <div class="row"><button id="shSend">Enviar ahora</button><button class="ghost" id="shVer">Ver el paquete</button><button class="ghost" id="shDel">Retirar y pedir que se borre</button></div>
+      </div>
+      <p class="note" id="shMsg" role="status"></p>
+      <pre class="log" id="shPre" hidden></pre>
+    </div>
+    <p class="note">No se comparten el VIN, la ubicación, el acelerómetro crudo, las fotos ni los textos libres. El auto viaja con un identificador al azar. Los datos sirven para proponer mejoras; cada mejora la revisa y la aprueba una persona antes de publicarse. Falta revisar el encuadre legal (Ley 25.326) antes de abrirlo a más usuarios.</p>
+  </div>
+</dialog>
+
+<dialog id="dBusy"><div class="db" style="padding-top:20px"><p id="busyTxt" role="status">Trabajando…</p></div></dialog>
+<input type="file" id="fotoIn" accept="image/*" capture="environment" hidden>
+
 <dialog id="dCodes">
   <div class="dh"><h2>Códigos de falla</h2><button data-close>Cerrar</button></div>
   <div class="db" id="codesBody"></div>
@@ -315,6 +477,12 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 </script>
 <script>
 /*HEALTH*/
+</script>
+<script>
+/*REG*/
+</script>
+<script>
+/*IA*/
 </script>
 <script>
 /*APP*/

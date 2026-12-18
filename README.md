@@ -7,7 +7,7 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 - Lee códigos de falla guardados, pendientes y permanentes, y la foto de la falla (modo 02). No borra códigos.
 - Graba cada conexión en el teléfono (IndexedDB), con GPS y acelerómetro opcionales, y exporta a CSV.
 - Se reconecta sola cada 1 o 5 minutos si Chrome recuerda el adaptador (`navigator.bluetooth.getDevices`).
-- Puente con Claude: un buzón en un issue del repo privado `obd-bridge`.
+- Puente con Claude: un buzón en un issue del repo privado `obd-bridge`. Operaciones nuevas: `registro` e `inicio`.
 - Vista de osciloscopio a pantalla completa para cada dato, con base de tiempo, amplitud, posición, pausa y cursor.
 - Alertas arriba de todo: testigo de motor, códigos guardados y pendientes con su texto, y alarmas por umbral configurables.
 - Datos propios de cada marca (pedidos de lectura con fórmula) y perfiles por marca. Incluye un perfil de Chery con ECU Marelli IAW 9GC cuyas escalas son inferidas, sin documentación del fabricante.
@@ -16,7 +16,25 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 - Salud del auto: aprende cómo se comporta cada auto y avisa cuando algo cambia de forma sostenida (ver abajo).
 - Simulador incluido para probar sin auto, también para Salud del auto.
 
-Todo está en `index.html`, que arma `python3 src/build.py`. Fuentes en `src/` (`core.js`: tabla de PIDs, parser y simulador; `health.js`: cálculo de Salud del auto; `app.js`: transporte, driver, interfaz, registro y puente). Pruebas: `node src/test.js` y `node src/test_health.js`.
+## Las tres pestañas
+
+- **Inicio**, para quien no sabe de autos: un semáforo, tarjetas (motor, salud, batería, próximo vencimiento, gastos, viajes) y un resumen en lenguaje llano. El semáforo y el texto fijo salen de reglas; con la IA configurada, Claude escribe el resumen a partir de esos mismos datos.
+- **Registro**: mantenimiento, trámites y gastos del auto en un solo lugar (aceite, service, VTV, batería, cubiertas, lavado, seguro, patente, multas, combustible, peajes, accesorios). Cada entrada puede tener km, costo y próximo vencimiento; la app avisa por fecha o por km, muestra los gastos por mes y por rubro y exporta CSV. Se carga a mano, dictando o con una foto del ticket o del tablero; lo que entiende la IA siempre se confirma antes de guardar.
+- **Bajo el capó**: todo lo técnico (tablero OBD, osciloscopio, códigos, Salud del auto, registros, puente).
+
+## Inteligencia artificial
+
+La clave de la API nunca va en la página. Dos modos, en Ajustes: un servidor propio que guarda la clave (`server/`, Cloudflare Worker) o una clave propia guardada sólo en el teléfono. Sin IA la app funciona con textos fijos y carga a mano. A la IA no se le manda el VIN ni la ubicación; "Ver qué se manda" muestra el contenido exacto.
+
+Antes de mostrar un texto de la IA, la app lo revisa y lo descarta si da plazos de falla, dice que el auto está sano o afirma una causa. Si el estado del auto cambia, el texto guardado deja de mostrarse y vuelve el fijo.
+
+**Lo que no está validado:** la lectura de tickets y tableros por foto, el dictado (depende de Chrome y del teléfono), los umbrales de golpe y frenada, y los cruces entre códigos, acelerómetro y velocidad, que se muestran siempre como hipótesis. Los intervalos de mantenimiento por defecto son valores típicos, no los del manual de cada auto. Las llamadas a la IA se probaron con respuestas simuladas, no contra la API real.
+
+## Loop de mejora
+
+Compartir datos del auto es opcional y está apagado por defecto. Cómo se usan y quién aprueba cada cambio: `docs/LOOP.md`.
+
+Todo está en `index.html`, que arma `python3 src/build.py`. Fuentes en `src/` (`core.js`: tabla de PIDs, parser y simulador; `health.js`: cálculo de Salud del auto; `app.js`: transporte, driver, interfaz, registro y puente). `reg.js`: registro, vencimientos y gastos; `ia.js`: pedidos a Claude, revisión de respuestas, semáforo y textos fijos; `home.js`: Inicio, Registro y Ajustes. Pruebas: `node src/test.js`, `node src/test_health.js`, `node src/test_reg.js`, `node src/test_ia.js` y, con Chrome, `node src/test_ui.js`.
 
 ## Salud del auto
 
