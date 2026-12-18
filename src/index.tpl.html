@@ -89,6 +89,10 @@ body:not([data-view=capo]) #bAll{display:none}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,260px);border-radius:28px}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:48px;display:flex;align-items:center;justify-content:center;color:var(--mute);cursor:pointer;list-style:none}#hmMore summary::-webkit-details-marker{display:none}
 #hmMore[open] summary{color:var(--ink)}
+.sw{display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:10px;color:var(--ink);font-size:16px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i::after{left:23px}.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
 .hmFoot{text-align:center;color:var(--mute);font-size:14px;margin:18px 0 0}.hmFoot button{min-height:36px;border:0;background:none;color:var(--mute);padding:0 6px;text-decoration:underline}
 body[data-view=home] .conn>:not(#bConn):not(#bDisc):not(#bInstall){display:none}
 body[data-view=home] #st:not([data-k=err]){display:none}

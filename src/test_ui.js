@@ -28,7 +28,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   // crear auto
   await pg.click('[data-q=auto]'); await pg.fill('#csName', 'Tiggo'); await pg.click('#csAdd'); await pg.waitForTimeout(300);
   ok((await txt('#hmFoot')).startsWith('Tiggo'), 'auto creado y activo');
-  ok((await pg.locator('#vHome button:visible').count()) <= 3 && (await pg.locator('.conn button:visible').count()) === 1 && (await txt('#hmLead')).length < 90, 'Inicio limpio: un botón, una frase, el resto plegado');
+  ok((await pg.locator('#vHome button:visible').count()) <= 3 && await pg.locator('#hmFoot .sw').isVisible() && (await pg.locator('.conn button:visible').count()) === 1 && (await txt('#hmLead')).length < 90, 'Inicio limpio: un botón, una frase, el resto plegado');
 
   // registro a mano
   await pg.click('.tabs [data-view=reg]');
@@ -115,7 +115,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await pg.click('.tabs [data-view=home]'); await pg.waitForTimeout(2500);
   ok(/Simulador/.test(await txt('#hmFoot')), 'con el simulador conectado, Inicio muestra el simulador');
   // modo demostración: auto de ejemplo con datos, y al apagarlo vuelve lo propio
-  await pg.click('#bDisc'); await pg.click('.tabs [data-view=home]'); await pg.click('#hmFoot [data-q=cfg]'); await pg.check('#demoOn'); await pg.waitForTimeout(5000);
+  await pg.click('#bDisc'); await pg.click('.tabs [data-view=home]'); await pg.click('#hmFoot .sw'); await pg.waitForTimeout(5000);
   ok(/ejemplo/.test(await txt('#hmFoot')) && (await pg.locator('#dCfg').evaluate((d) => !d.open)), 'modo demostración: Inicio con el auto de ejemplo');
   ok((await pg.locator('#hmSem').getAttribute('data-e')) !== 'gris' && /Lavado|Cambio de aceite|VTV|Seguro/.test(await txt('#hmLead')), 'demostración: hay un aviso de mantenimiento');
   await shot('08-demo-inicio');
@@ -127,7 +127,8 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   ok(await pg.evaluate(() => __obd.paquete()) === null, 'demostración: nada para compartir');
   await pg.reload(); await pg.waitForTimeout(4000);
   ok(/ejemplo/.test(await txt('#hmFoot')) && await pg.evaluate(() => __obd.S.connected && __obd.S.demo), 'demostración: sigue al reabrir la app');
-  await pg.evaluate(() => __obd.setDemo(false)); await pg.waitForTimeout(500);
+  ok(await pg.locator('#hmDemo').isChecked(), 'el switch de Inicio queda prendido');
+  await pg.click('#hmFoot .sw'); await pg.waitForTimeout(700);
   ok(/Tiggo/.test(await txt('#hmFoot')) && await pg.evaluate(() => !localStorage.getItem('reg:demo') && !__obd.S.connected && JSON.parse(localStorage.getItem('reg:' + JSON.parse(localStorage.getItem('lastCar')))).length >= 5), 'al apagarlo: se borra lo inventado y vuelve el auto propio, intacto');
   const rr = await pg.evaluate(() => __obd.runOp({ op: 'inicio' }).then((r) => r.ok && !!r.semaforo));
   ok(rr, 'puente: operación inicio');
