@@ -91,7 +91,11 @@ body:not([data-view=capo]) #bAll{display:none}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
 #hmMore[open] summary{color:var(--ink)}
-.hmFoot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;color:var(--mute);font-size:16px;margin:10px 0 0}.hmFoot button{min-height:48px;border:0;background:none;color:var(--mute);padding:0 12px;text-decoration:underline;text-underline-offset:4px}.hmFoot button[aria-pressed=true]{color:var(--ink)}
+.sw{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:2px;color:var(--ink);font-size:16px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
+.sw input:checked+i{background:var(--acc)}.sw input:checked+i::after{left:23px}.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
+.hmFoot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;color:var(--mute);font-size:16px;margin:10px 0 0}.hmFoot button{min-height:48px;border:0;background:none;color:var(--mute);padding:0 12px;text-decoration:underline;text-underline-offset:4px}.hmFoot button[aria-pressed=true]{color:var(--ink)}.hmFoot span{align-self:center;padding:0 12px}
 body:not([data-view=capo]) .conn>:not(#bInstall){display:none}
 body:not([data-view=capo]) #st:not([data-k=err]){display:none}
 body:not([data-view=capo]) .top h1 span:not(.b){display:none}
