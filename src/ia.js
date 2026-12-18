@@ -6,7 +6,7 @@ const IA = (() => {
   const API = 'https://api.anthropic.com/v1/messages';
   const VERSION = '2026-10-21';
   const BETA = 'server-side-fallback-2026-07-01'; // si el modelo declina un pedido, la API lo reintenta en otro modelo
-  const PROMPT_V = 'p1'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
+  const PROMPT_V = 'p2'; // versión de las instrucciones: cambia sólo por PR aprobado (ver docs/LOOP.md)
 
   // ---- 1. Privacidad: nada que identifique al auto o a la persona sale del teléfono
   const VIN = /\b[A-HJ-NPR-Z0-9]{17}\b/g;
@@ -84,13 +84,13 @@ const IA = (() => {
   function fijo(ctx) {
     const sm = semaforo(ctx), m = ctx.motor || {}, s = ctx.salud || {}, p = [], hacer = [];
     if (sm.estado === 'gris') {
-      p.push('Anotá lo que le hacés al auto y lo que gastás: la app te avisa cuando se acerque un vencimiento. Si tenés el lector que se enchufa al auto, conectalo desde Bajo el capó y con cada viaje la app aprende cómo anda.');
+      p.push('Anotá lo que le hacés al auto y lo que gastás: la app te avisa cuando venza algo.');
     } else {
-      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico de confianza y mostrale los avisos de falla: están en Bajo el capó, Códigos de falla.'); }
+      if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico y mostrale los avisos de falla (Bajo el capó).'); }
       if (sm.amarillo.length) p.push(sm.amarillo.join(' '));
-      if (!sm.rojo.length && !sm.amarillo.length) p.push('La app no tiene avisos' + (m.leido ? ': sin avisos de falla la última vez que se conectó al auto' : '') + '. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
-      if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Un aviso de Salud dice que algo cambió, no qué se rompió. Conviene hacerlo revisar.');
-      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('La app todavía está conociendo cómo anda tu auto (' + (s.viajes || 0) + ' viajes mirados). Mientras tanto no avisa cambios.');
+      if (!sm.rojo.length && !sm.amarillo.length) p.push((m.leido ? 'Motor: sin avisos de falla. ' : 'Sin avisos. ') + 'Eso no quiere decir que el auto esté sano.');
+      if ((s.numeros || []).some((n) => n.estado === 'cambió' || n.estado === 'fuera de rango')) hacer.push('Algo cambió en cómo anda: conviene hacerlo revisar.');
+      if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('La app todavía está conociendo cómo anda tu auto.');
     }
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
     if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
@@ -115,16 +115,17 @@ const IA = (() => {
   // Texto de ejemplo para el modo demostración: tiene la forma de un resumen escrito por la IA, pero sale de reglas sobre los datos inventados.
   function ejemplo(ctx) {
     const c = enCorto(ctx), sm = semaforo(ctx), g = ctx.gastos || {}, vj = ctx.viajes_30_dias || {}, m = ctx.motor || {}, p = [], hacer = [];
-    const venc = (ctx.vencimientos || []).filter((v) => v.estado === 'vencido'), prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
+    const venc = (ctx.vencimientos || []).filter((v) => v.estado === 'vencido').sort((a, b) => (a.tipo === 'lavado') - (b.tipo === 'lavado')), prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
     const plata = (x) => '$ ' + String(Math.round(x || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    if (sm.rojo.length) { p.push(sm.rojo.join(' ') + ' La app no sabe la causa: eso lo tiene que ver un mecánico.'); hacer.push('Llevalo a un mecánico de confianza y mostrale los avisos de falla (están en Bajo el capó).'); }
-    if (venc.length) p.push('Tenés ' + (venc.length === 1 ? 'una cosa vencida' : venc.length + ' cosas vencidas') + ': ' + venc.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
-    if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
-    if (!sm.rojo.length && !venc.length && !prox.length) p.push('No tenés nada vencido ni por vencer en estos días.');
-    if (m.leido && !sm.rojo.length) p.push('La última vez que la app se conectó al auto no había avisos de falla. Eso no quiere decir que el auto esté sano: sólo que no cambió nada de lo que la app mira.');
-    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes llevás gastados ' + plata(g.mes_actual) + (g.rubros && g.rubros[0] ? '; en el año, lo que más pesa es ' + minus(g.rubros[0].rubro) : '') + '.' : '', vj.cantidad ? 'En los últimos 30 días hiciste ' + vj.cantidad + ' viajes y unos ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
-    for (const v of venc.slice().sort((a, b) => (a.tipo === 'lavado') - (b.tipo === 'lavado')).slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Cuando laves el auto, anotalo.' : 'Ocupate de: ' + minus(v.nombre) + '. Cuando lo hagas, registralo hablando o con una foto del comprobante.');
-    if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en: ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
+    const y = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0] || ''), cuando = (v) => v.texto.replace(/^en /, '').replace(/ o en .*/, '');
+    if (sm.rojo.length) { p.push(sm.rojo.join(' ')); hacer.push('Llevalo a un mecánico y mostrale los avisos de falla.'); }
+    if (venc.length > 1) p.push('Vencido: ' + y(venc.map((v) => minus(v.nombre))) + '.');
+    if (prox.length) p.push('Se acerca: ' + y(prox.slice(0, 3).map((v) => minus(v.nombre).replace(/^cambio de /, '') + ' (' + cuando(v) + ')')) + '.');
+    if (!sm.rojo.length && !venc.length && !prox.length) p.push('Nada vencido ni por vencer.');
+    if (m.leido && !sm.rojo.length) p.push('Motor: sin avisos de falla. No quiere decir que esté sano.');
+    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes gastaste ' + plata(g.mes_actual) + '.' : '', vj.cantidad ? 'Hiciste ' + vj.cantidad + ' viajes, ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
+    for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y registralo con voz o foto.');
+    if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
     return { titular: c.texto, parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: [], origen: 'ejemplo' };
   }
 
@@ -142,7 +143,7 @@ const IA = (() => {
     'si nombrás un código de falla, decí en palabras simples a qué se refiere.\n\n' +
     'Usá únicamente lo que está en el JSON. Si un dato falta, decí que la app no lo sabe; no lo completes con lo que suele pasar. No inventes causas, precios ni piezas.\n\n' +
     'Límites de lo que la app sabe (respetalos siempre, porque si no la app promete algo que no puede cumplir):\n- ' + LIMITES.join('\n- ') + '\n\n' +
-    'Formato: titular de hasta 8 palabras; 1 a 3 párrafos cortos (lo más importante primero); que_hacer con 0 a 3 acciones concretas y prudentes (ante códigos de falla o testigo encendido, sugerí un taller); ' +
+    'Formato: titular de hasta 8 palabras; 1 a 3 párrafos de una oración corta cada uno, lo más importante primero, sin paréntesis ni punto y coma y sin repetir el titular (unas 40 palabras entre todos); cada acción de que_hacer en hasta 10 palabras; que_hacer con 0 a 3 acciones concretas y prudentes (ante códigos de falla o testigo encendido, sugerí un taller); ' +
     'hipotesis sólo si el JSON trae eventos marcados como hipótesis, y cada una tiene que decir que no está comprobada. Sin emojis ni markdown.';
   const ESQ_RESUMEN = {
     type: 'object', additionalProperties: false, required: ['titular', 'parrafos', 'que_hacer', 'hipotesis'],
