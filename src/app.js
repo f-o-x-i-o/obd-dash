@@ -1023,7 +1023,7 @@ async function runOp(c) {
       } finally { S.pause--; }
       return { re, ok: true, resultados: results };
     }
-    case 'registro': { const recs = recsOf(), k = kmNow(); return { re, ok: true, km: k, entradas: recs, vencimientos: REG.vencimientos(recs, regCfg(), hoyIso(), k ? k.km : null), gastos: REG.gastos(recs, hoyIso(), 12) }; }
+    case 'registro': { const recs = recsOf(), k = kmNow(); return { re, ok: true, km: k, entradas: recs, temas: temasEf(), vencimientos: vencOf(recs, hoyIso(), k ? k.km : null), gastos: REG.gastos(recs, hoyIso(), 12) }; }
     case 'inicio': { const ctx = IA.limpiar(armarContexto()); return { re, ok: true, contexto: ctx, semaforo: IA.semaforo(ctx), texto_fijo: IA.fijo(ctx), texto_ia: carLS('resumen', null), opiniones: LS.get('opiniones', []).slice(-50) }; }
     default: return { re, ok: false, error: 'operación desconocida: ' + c.op, ops: ['ping', 'status', 'snapshot', 'read', 'record', 'history', 'dtc', 'elm', 'sessions', 'alerts', 'custom_list', 'custom_set', 'salud', 'registro', 'inicio'] };
   }
@@ -1124,5 +1124,5 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
 }

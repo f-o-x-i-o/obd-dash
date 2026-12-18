@@ -9,7 +9,7 @@ const ICON = {
   llave: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3 2.5-2.5z"/>', plata: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.6.8-2.6 2 0 2.8 5.3 1.2 5.3 4 0 1.200-1.2 2-2.700 2-1.200 0-2.200-.5-2.700-1.400M12 6.300v1.800M12 16.100v1.800"/>',
   robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.500 13v1.500M14.500 13v1.500M9.500 16.500h5M2.500 13v3M21.500 13v3"/><circle cx="12" cy="3.500" r="1"/>',
   ruta: '<path d="M8 20 10 4M16 20 14 4M12 6v2M12 11v2M12 16v2"/>', mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
-  cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', nafta: '<path d="M5 20V5.500A1.500 1.500 0 0 1 6.500 4h6A1.500 1.500 0 0 1 14 5.500V20M3.500 20h12M7.500 7.500h4v3.500h-4z"/><path d="M14 12h1.500a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9.500L17.500 7"/>', gota: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/>', escudo: '<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.600 7 9 4.100-1.400 7-4.700 7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>', lavado: '<path d="M4 15.500 5.500 11h13l1.500 4.500V19H4zM7 19v1.500M17 19v1.500M7.500 15.500h.2M16.300 15.500h.2"/><path d="M8 4v2.500M12 3v3.500M16 4v2.500"/>', papel: '<rect x="5" y="4.500" width="14" height="16" rx="2"/><path d="M9 3.500h6v3H9zM8.800 13l2.200 2.200 4.200-4.400"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
+  cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', nafta: '<path d="M5 20V5.500A1.500 1.500 0 0 1 6.500 4h6A1.500 1.500 0 0 1 14 5.500V20M3.500 20h12M7.500 7.500h4v3.500h-4z"/><path d="M14 12h1.500a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9.500L17.500 7"/>', gota: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/>', escudo: '<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.600 7 9 4.100-1.400 7-4.700 7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>', lavado: '<path d="M4 15.500 5.500 11h13l1.500 4.500V19H4zM7 19v1.500M17 19v1.500M7.500 15.500h.2M16.300 15.500h.2"/><path d="M8 4v2.500M12 3v3.500M16 4v2.500"/>', papel: '<rect x="5" y="4.500" width="14" height="16" rx="2"/><path d="M9 3.500h6v3H9zM8.800 13l2.200 2.200 4.200-4.400"/>', rueda: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v5.300M12 15.200v5.300M3.500 12h5.300M15.200 12h5.300"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
 };
 const ic = (k) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>';
 const pesos = (n) => '$ ' + REG.miles(n || 0);
@@ -25,6 +25,13 @@ const carLS = (p, d) => { const c = curCar(); return c ? LS.get(p + ':' + c, d) 
 const carSet = (p, v) => { const c = curCar(); if (c) LS.set(p + ':' + c, v); };
 const recsOf = () => carLS('reg', []);
 const regCfg = () => carLS('regcfg', {});
+// Temas que sigue la persona para este auto. null: todavía no eligió, y entonces sigue lo que ya anotó.
+const temasSel = () => carLS('temas', null);
+const temasEf = () => temasSel() || REG.temasDe(recsOf());
+const plazosOf = () => carLS('plazos', {});
+const vencOf = (recs, hoy, km) => REG.vencimientos(recs, regCfg(), hoy, km, { temas: temasEf(), plazos: plazosOf() });
+const verGastos = (g) => temasEf().includes('gastos') || g.total > 0;
+const repintar = () => { UI.regSig = ''; UI.sig = ''; homeTick(); };
 
 // ---- Aviso breve abajo, con Deshacer: confirma cada cosa que se guarda o se borra
 const TOAST = { timer: 0, gone: null };
@@ -100,8 +107,8 @@ function armarContexto() {
     salud: { viajes: st.trips.length, numeros: SALUD.KEYS.map((key) => ({ nombre: ev[key].name, estado: ev[key].estado, detalle: ev[key].detalle || '' })) },
     bateria: bat ? { volt: bat.v, con_motor_en_marcha: bat.enMarcha, cuando: REG.iso(bat.t) } : null,
     alarmas: live ? S.alerts.filter((a) => /^(hi|lo):/.test(a.k)).map((a) => ({ texto: a.t + ' (' + a.d.join('; ') + ').', grave: a.sev === 'err' })) : [],
-    vencimientos: REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null).map((v) => ({ tipo: v.tipo, nombre: v.nombre, estado: v.estado, texto: v.texto })),
-    registros: recs.length,
+    vencimientos: vencOf(recs, hoy, k ? k.km : null).map((v) => ({ tipo: v.tipo, nombre: v.nombre, estado: v.estado, texto: v.texto })),
+    registros: recs.length + Object.values(plazosOf()).filter((p) => p && p.proxFecha).length,
     gastos: { mes_actual: g.mesActual, ultimos_12_meses: g.total, rubros: g.rubros.slice(0, 5).map((r) => ({ rubro: r.nombre, total: r.total })) },
     viajes_30_dias: { cantidad: vj.length, km: Math.round(vj.reduce((s, x) => s + x.km, 0)), frenadas_bruscas: vj.reduce((s, x) => s + (x.frenadas || 0), 0) },
     eventos: carLS('eventos', []).filter((e) => Date.now() - e.t < 30 * 86400000).map((e) => ({ cuando: REG.iso(e.t), texto: e.texto, hipotesis: !!e.hipotesis }))
@@ -135,7 +142,7 @@ const bars = (vals, hi) => { const m = Math.max(1, ...vals), w = 100 / vals.leng
 function paintHome(force) {
   const car = curCar(), ctx = armarContexto(), sm = IA.semaforo(ctx), f = firma(ctx);
   const cache = car ? LS.get('resumen:' + car, null) : null, useIA = CON_IA && !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
-  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, iaOn(), S.connected]);
+  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, iaOn(), S.connected, temasSel()]);
   if (!force && sig === UI.sig) return; UI.sig = sig;
   // En modo demostración sin IA se muestra un texto de ejemplo con el aspecto del de la IA, armado con los datos inventados
   const ej = !useIA && car === 'demo', txt = useIA ? cache.res : ej ? IA.ejemplo(ctx) : IA.fijo(ctx), corto = IA.enCorto(ctx);
@@ -145,7 +152,8 @@ function paintHome(force) {
   // Una sola frase: lo más importante. El resto está en "Ver más".
   const av = sm.rojo.concat(sm.amarillo);
   const h = new Date().getHours(), saludo = h >= 5 && h < 12 ? '¡Buen día! ' : h >= 12 && h < 20 ? '¡Buenas tardes! ' : '¡Buenas noches! ';
-  $('#hmLead').textContent = saludo + (!car ? 'Para empezar, decime cómo le decís a tu auto.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion);
+  const elegir = !!car && sm.estado === 'gris' && !temasSel() && !recsOf().length; // auto nuevo: lo primero es elegir qué seguir
+  $('#hmLead').textContent = saludo + (!car ? 'Para empezar, decime cómo le decís a tu auto.' : elegir ? 'Decime qué querés seguir de tu auto. Yo te aviso cuando haga falta.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion);
   const big = !!LS.get('letraGrande', false);
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
@@ -171,10 +179,14 @@ function paintHome(force) {
     card('motor', !m.leido ? '' : m.testigo || m.guardados.length ? 'err' : m.pendientes.length ? 'warn' : 'ok', 'motor', 'Motor', !m.leido ? 'Sin mirar' : nCod ? nCod + (nCod === 1 ? ' aviso de falla' : ' avisos de falla') : 'Sin avisos de falla', !m.leido ? 'Se mira con el lector que se enchufa al auto.' : (m.testigo ? 'Luz de motor prendida. ' : '') + 'Mirado ' + hace(carLS('motor', {}).t) + '.') +
     card('salud', mal.length ? 'warn' : apr ? '' : 'ok', 'salud', 'Salud del auto', mal.length ? mal.length + (mal.length === 1 ? ' aviso' : ' avisos') : apr ? 'Aprendiendo' : 'Sin cambios', mal.length ? mal.map((n) => n.nombre).join(', ') + '.' : apr ? 'La app todavía está conociendo tu auto.' : ctx.salud.viajes + ' viajes mirados. Avisa cambios, no predice fallas.') +
     card('bat', bat && bat.volt < 11.8 ? 'warn' : bat ? 'ok' : '', 'bat', 'Batería', bat ? String(bat.volt).replace('.', ',') + ' V' : 'Sin dato', bat ? (bat.con_motor_en_marcha ? 'Con el motor en marcha, ' : 'Con el motor parado, ') + hace(carLS('bat', {}).t) + '.' : 'Se mira con el lector que se enchufa al auto.') +
-    card('venc', !v0 ? '' : v0.estado === 'vencido' ? 'err' : v0.estado === 'pronto' ? 'warn' : v0.estado === 'ok' ? 'ok' : '', 'llave', 'Lo próximo que vence', v0 ? v0.nombre : 'Nada anotado', v0 ? cap(v0.texto) + (v0.texto.endsWith('.') ? '' : '.') : 'Anotá el aceite, la VTV o el seguro y la app te avisa.') +
-    card('gastos', '', 'plata', 'Gastos de este mes', pesos(g.mesActual), 'Últimos 6 meses: ' + pesos(g.total) + '.', bars(g.porMes.map((x) => x.total), 5)) +
+    card('venc', !v0 ? '' : v0.estado === 'vencido' ? 'err' : v0.estado === 'pronto' ? 'warn' : v0.estado === 'ok' ? 'ok' : '', 'llave', 'Lo próximo que vence', v0 ? v0.nombre : 'Nada anotado', v0 ? cap(v0.texto) + (v0.texto.endsWith('.') ? '' : '.') : 'Elegí qué querés seguir y la app te avisa.') +
+    (verGastos(g) ? card('gastos', '', 'plata', 'Gastos que anotaste este mes', pesos(g.mesActual), 'Últimos 6 meses: ' + pesos(g.total) + '. Sólo cuenta lo que anotaste.', bars(g.porMes.map((x) => x.total), 5)) : '') +
     card('viajes', '', 'ruta', 'Viajes del último mes', ctx.viajes_30_dias.cantidad + (ctx.viajes_30_dias.cantidad === 1 ? ' viaje' : ' viajes'), ctx.viajes_30_dias.km + ' km medidos por la app.', bars(dias, -1));
-  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Empezar</button>' : '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
+  // El aviso se contesta acá mismo, con un toque. Registrar algo queda a mano, más chico.
+  const pq = car && !sm.rojo.length ? corto.pregunta : null;
+  $('#hmQuick').innerHTML = !car ? '<button class="pri" data-q="auto">Empezar</button>' : elegir ? '<button class="pri" data-q="temas">Elegir qué seguir</button>'
+    : pq ? '<button class="pri" data-ya="' + pq + '">' + ic('ok') + 'Ya lo hice</button><button data-no="' + pq + '">Todavía no</button><button class="sec" data-q="voz">Registrar otra cosa</button>'
+    : '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
 }
 const quickHtml = () => '<button class="pri" data-q="voz">' + ic('mas') + 'Registrar algo</button>';
 $('#hmTxt').addEventListener('click', (ev) => {
@@ -191,10 +203,13 @@ $('#hmCards').addEventListener('click', (ev) => {
   if (k === 'venc' || k === 'gastos') setView('reg');
 });
 function quick(ev) {
+  const r = ev.target.closest('[data-ya],[data-no]');
+  if (r) return r.dataset.ya ? yaLoHice(r.dataset.ya) : todaviaNo(r.dataset.no);
   const b = ev.target.closest('[data-q]'); if (!b) return;
   const q = b.dataset.q;
   if (q === 'auto') return openCars(false);
   if (q === 'cfg') return openCfg();
+  if (q === 'temas') return openTemas();
   if (q === 'letra') { LS.set('letraGrande', !LS.get('letraGrande', false)); paintBig(); UI.sig = ''; paintHome(true); return; }
   if (!curCar()) return openCars(false);
   if (q === 'voz') openVoz(); else if (q === 'mano') openRec(null); else pedirFoto(q);
@@ -207,14 +222,23 @@ $('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('
 // ---- Registro
 function paintReg(force) {
   const car = curCar(), recs = recsOf(), hoy = hoyIso(), k = kmNow(), fil = $('#rgFil').value;
-  const sig = JSON.stringify([car, recs, regCfg(), hoy, k, fil]);
+  const sig = JSON.stringify([car, recs, regCfg(), hoy, k, fil, temasSel(), plazosOf(), carLS('amano', null)]);
   if (!force && sig === UI.regSig) return; UI.regSig = sig;
   $('#rgPet').innerHTML = petB(car ? IA.semaforo(armarContexto()).estado : 'gris');
   $('#rgCar').textContent = !car ? 'Para empezar, decime cómo le decís a tu auto.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (car === 'demo' ? ' (modo demostración: todo lo que ves acá es inventado)' : '') + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' : '');
   $('#rgQuick').innerHTML = car ? quickHtml() : '<button class="pri" data-q="auto">Empezar</button>';
-  const due = REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null).filter((d) => d.estado !== 'sin registro'), EST = { vencido: 'Vencido', pronto: 'Falta poco', ok: 'Al día' };
-  $('#rgDue').innerHTML = due.length ? due.map((d) => '<li data-e="' + d.estado + '"><div><b>' + esc(d.nombre) + '</b><br><span class="est">' + EST[d.estado] + '</span> <span class="mute">· ' + esc(d.texto) + '</span></div><button data-done="' + d.tipo + '">Ya lo hice</button></li>').join('') : '<li><div class="mute">Todavía no hay nada que venza. Cuando anotes el aceite, la VTV o el seguro, la app te avisa cuando se acerque la próxima vez.</div></li>';
+  const due = vencOf(recs, hoy, k ? k.km : null), EST = { vencido: 'Vencido', pronto: 'Falta poco', ok: 'Al día', 'sin registro': 'Sin fecha todavía' }, tms = temasEf();
+  // Cada aviso se contesta con un toque. Lo que no tiene fecha no cuenta como pendiente: sólo ofrece ponerla.
+  $('#rgDue').innerHTML = due.length ? due.map((d) => { const tk = REG.temaDeTipo(d.tipo); return '<li data-e="' + d.estado + '"><div><b>' + esc(d.nombre) + '</b><br><span class="est">' + (d.estado === 'pospuesto' ? 'Te vuelvo a preguntar el ' + fechaAr(d.hasta).slice(0, 5) : EST[d.estado]) + '</span>' + (d.estado === 'sin registro' ? '' : ' <span class="mute">· ' + esc(d.texto) + '</span>') + '</div>' +
+    (d.estado === 'sin registro' ? '<button data-preg="' + tk + '">Poner fecha</button>' : '<button data-done="' + d.tipo + '">Ya lo hice</button>' + (d.estado === 'vencido' ? '<button class="ghost" data-no="' + d.tipo + '">Todavía no</button>' : '')) + '</li>'; }).join('')
+    : '<li><div class="mute">' + (tms.length ? 'Por ahora no hay nada con fecha. Cuando anotes algo de lo que seguís, la app te avisa la próxima vez.' : 'Todavía no elegiste qué seguir. Elegí lo que te importa y la app te avisa sólo de eso.') + '</div></li>';
+  $('#rgSigo').textContent = tms.length ? 'Seguís: ' + tms.map((t) => REG.TEMAS[t].n.replace(/ \(.*/, '')).join(', ') + '.' : '';
+  // A mano: el teléfono del seguro y la póliza, para el día que hagan falta
+  const am = carLS('amano', null), verAm = tms.includes('seguro') || tms.includes('siniestros') || !!am;
+  $('#rgMano').hidden = !verAm;
+  if (verAm) $('#rgManoB').innerHTML = (am && (am.tel || am.poliza) ? '<div>' + (am.tel ? 'Seguro o grúa: <a href="tel:' + esc(am.tel.replace(/[^\d+]/g, '')) + '">' + esc(am.tel) + '</a>' : '') + (am.tel && am.poliza ? '<br>' : '') + (am.poliza ? 'Póliza: <b>' + esc(am.poliza) + '</b>' : '') + '</div><button class="ghost" data-mano>Cambiar</button>' : '<div class="mute">El teléfono del seguro o de la grúa y el número de póliza, para tenerlos a mano si te chocan o te roban.</div><button data-mano>Anotarlos</button>');
   const g = REG.gastos(recs, hoy, 12);
+  $('#rgGas').hidden = !verGastos(g);
   $('#rgTot').innerHTML = '<div><b>' + pesos(g.mesActual) + '</b><span>este mes</span></div><div><b>' + pesos(g.total) + '</b><span>últimos 12 meses</span></div>' + (g.litros ? '<div><b>' + REG.miles(g.litros) + ' litros</b><span>de combustible</span></div>' : '');
   const mx = Math.max(1, ...g.porMes.map((x) => x.total)), MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   $('#rgChart').innerHTML = g.total ? '<svg class="chart" viewBox="0 0 360 150" role="img" aria-label="Gastos por mes, últimos 12 meses">' + g.porMes.map((x, i) => { const h = (x.total / mx) * 110; return '<rect x="' + (i * 30 + 4) + '" y="' + (122 - h).toFixed(1) + '" width="22" height="' + Math.max(1, h).toFixed(1) + '" rx="3" fill="' + (i === 11 ? 'var(--acc)' : '#7a8794') + '"><title>' + x.mes + ': ' + pesos(x.total) + '</title></rect><text x="' + (i * 30 + 15) + '" y="140" text-anchor="middle" font-size="13" fill="#aab5bf">' + MES[+x.mes.slice(5) - 1] + '</text>'; }).join('') + '</svg>' : '<p class="mute">Todavía no anotaste ningún gasto.</p>';
@@ -223,7 +247,67 @@ function paintReg(force) {
   $('#rgList').innerHTML = list.length ? '<ul class="sess">' + list.map((r) => '<li><div><b>' + esc((REG.TIPOS[r.tipo] || {}).n || r.tipo) + '</b> · ' + fechaAr(r.fecha) + (r.costo ? ' · ' + pesos(r.costo) : '') + '<br><span class="mute">' + esc([r.km != null ? REG.miles(r.km) + ' km' : '', r.litros ? String(r.litros).replace('.', ',') + ' l' : '', r.lugar, r.nota, r.foto ? 'con foto' : ''].filter(Boolean).join(' · ')) + '</span></div><button class="ghost" data-edit="' + esc(r.id) + '">Corregir</button></li>').join('') + '</ul>' : (recs.length ? '<p class="mute">No hay nada de ese tipo.</p>' : '<div class="vacio">' + petB('gris') + '<span>Todavía no anotaste nada. Tocá «Registrar algo».</span></div>');
 }
 $('#rgFil').onchange = () => paintReg(true);
-$('#rgDue').addEventListener('click', (ev) => { const b = ev.target.closest('[data-done]'); if (b) openRec({ tipo: b.dataset.done, fecha: hoyIso() }, { fijo: true }); });
+$('#rgDue').addEventListener('click', (ev) => { const b = ev.target.closest('[data-done],[data-no],[data-preg]'); if (!b) return; if (b.dataset.done) yaLoHice(b.dataset.done); else if (b.dataset.no) todaviaNo(b.dataset.no); else openPreg([b.dataset.preg], false); });
+$('#rgTemas').onclick = () => openTemas();
+$('#rgManoB').addEventListener('click', (ev) => { if (ev.target.closest('[data-mano]')) openMano(); });
+
+// ---- Temas: cada persona elige qué seguir. La app sirve igual con uno solo y no pide que se cargue todo.
+// "Ya lo hice": un toque anota la entrada con fecha de hoy y reprograma el aviso. Los detalles (monto, lugar) se agregan después con Corregir, si se quiere.
+function yaLoHice(tipo) {
+  if (!REG.TIPOS[tipo] || !curCar()) return;
+  const antes = recsOf(), pzA = plazosOf(), k = kmNow(), hoy = hoyIso();
+  const n = REG.normalizar({ tipo, fecha: hoy, km: k ? k.km : null }, hoy, regCfg());
+  carSet('reg', antes.concat(n.rec));
+  const pz = Object.assign({}, pzA); delete pz[tipo]; carSet('plazos', pz);
+  const tk = REG.temaDeTipo(tipo), q = tk && REG.TEMAS[tk].q, sinProx = n.rec.proxFecha == null && n.rec.proxKm == null && q && q.tipo === tipo;
+  toast('¡Listo! Anotado con fecha de hoy: ' + REG.TIPOS[tipo].n + '.' + (sinProx ? '' : ' Si fue otro día, corregilo en Registro.'), () => { carSet('reg', antes); carSet('plazos', pzA); });
+  repintar();
+  if (sinProx) openPreg([tk], false); // sin intervalo típico (seguro, patente): una pregunta para saber cuándo vence el próximo
+}
+// "Todavía no": la app deja de insistir unos días. No hay reto ni lista de atrasos.
+function todaviaNo(tipo) {
+  if (!REG.TIPOS[tipo] || !curCar()) return;
+  const pzA = plazosOf(), d = tipo === 'lavado' ? 3 : 7, pz = Object.assign({}, pzA);
+  pz[tipo] = Object.assign({}, pz[tipo], { hasta: REG.addDays(hoyIso(), d) }); carSet('plazos', pz);
+  toast('Dale. Te vuelvo a preguntar en ' + d + ' días.', () => carSet('plazos', pzA));
+  repintar();
+}
+const TM = { sel: new Set(), cola: [], i: 0, mano: false };
+const tmPaso = (p) => { $('#tmLista').hidden = p !== 'lista'; $('#tmPreg').hidden = p !== 'preg'; $('#tmMano').hidden = p !== 'mano'; $('#tmTit').lastChild.textContent = p === 'lista' ? '¿Qué querés seguir?' : p === 'mano' ? 'Para tener a mano' : 'Una sola pregunta'; };
+function paintTemas() { $('#tmList').innerHTML = REG.TEMA_KEYS.map((k) => '<button type="button" data-tm="' + k + '" aria-pressed="' + TM.sel.has(k) + '">' + ic(REG.TEMAS[k].ic) + '<span>' + esc(REG.TEMAS[k].n) + '</span></button>').join(''); }
+function openTemas() {
+  if (!curCar()) return openCars(false);
+  TM.sel = new Set(temasEf()); paintTemas(); tmPaso('lista'); if (!$('#dTemas').open) $('#dTemas').showModal();
+}
+$('#tmList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-tm]'); if (!b) return; const k = b.dataset.tm; if (TM.sel.has(k)) TM.sel.delete(k); else TM.sel.add(k); b.setAttribute('aria-pressed', String(TM.sel.has(k))); });
+$('#tmOk').onclick = () => {
+  const antes = temasEf(), sel = REG.TEMA_KEYS.filter((k) => TM.sel.has(k)), nuevos = sel.filter((k) => !antes.includes(k));
+  carSet('temas', sel); repintar();
+  // Una pregunta por cada tema nuevo que todavía no tiene fecha. Con esa sola respuesta el tema ya avisa.
+  const k = kmNow(), sinFecha = new Set(vencOf(recsOf(), hoyIso(), k ? k.km : null).filter((v) => v.estado === 'sin registro').map((v) => v.tipo));
+  const cola = nuevos.filter((t) => REG.TEMAS[t].q && sinFecha.has(REG.TEMAS[t].q.tipo) && !(plazosOf()[REG.TEMAS[t].q.tipo] || {}).sinDato);
+  const mano = nuevos.some((t) => t === 'seguro' || t === 'siniestros') && !carLS('amano', null);
+  if (cola.length) openPreg(cola, mano); else if (mano) openMano(); else finTemas();
+};
+function openPreg(cola, mano) { if (!curCar() || !cola.length) return; TM.cola = cola; TM.i = 0; TM.mano = !!mano; tmPaso('preg'); showPreg(); if (!$('#dTemas').open) $('#dTemas').showModal(); }
+function showPreg() {
+  const q = REG.TEMAS[TM.cola[TM.i]].q;
+  $('#tmQ').textContent = q.t; $('#tmN').textContent = TM.cola.length > 1 ? 'Pregunta ' + (TM.i + 1) + ' de ' + TM.cola.length : '';
+  $('#tmOps').innerHTML = q.ops.map((o) => '<button type="button" data-d="' + o[1] + '">' + o[0] + '</button>').join('') + '<button type="button" class="ghost" data-d="nose">' + (q.modo === 'atras' ? 'No me acuerdo' : 'No sé') + '</button>';
+  $('#tmFecha').value = ''; $('#tmFecha').max = q.modo === 'atras' ? hoyIso() : ''; $('#tmFecha').min = ''; $('#tmDia').open = false; $('#tmErr').textContent = '';
+}
+function respPreg(resp) {
+  const t = TM.cola[TM.i], q = REG.TEMAS[t].q, p = REG.plazoDe(t, resp, hoyIso(), regCfg());
+  if (!p) { $('#tmErr').textContent = 'Ese día no puede ser. Fijate la fecha.'; return; }
+  const pz = Object.assign({}, plazosOf()); pz[q.tipo] = p; carSet('plazos', pz); repintar();
+  TM.i++; if (TM.i < TM.cola.length) showPreg(); else if (TM.mano) openMano(); else finTemas();
+}
+$('#tmOps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-d]'); if (b) respPreg(b.dataset.d === 'nose' ? { nose: true } : { dias: +b.dataset.d }); });
+$('#tmFechaOk').onclick = () => { if (!$('#tmFecha').value) { $('#tmErr').textContent = 'Elegí el día o tocá una de las opciones de arriba.'; return; } respPreg({ fecha: $('#tmFecha').value }); };
+function openMano() { if (!curCar()) return; const am = carLS('amano', null) || {}; $('#amTel').value = am.tel || ''; $('#amPol').value = am.poliza || ''; tmPaso('mano'); if (!$('#dTemas').open) $('#dTemas').showModal(); }
+$('#amOk').onclick = () => { carSet('amano', { tel: $('#amTel').value.trim().slice(0, 40), poliza: $('#amPol').value.trim().slice(0, 40) }); finTemas(); };
+$('#amNo').onclick = () => finTemas();
+function finTemas() { if ($('#dTemas').open) $('#dTemas').close(); repintar(); toast(temasEf().length ? 'Listo. Te aviso sólo de lo que elegiste.' : 'Listo. No sigo nada por ahora: lo cambiás cuando quieras.'); }
 $('#rgList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-edit]'); if (b) openRec(recsOf().find((r) => r.id === b.dataset.edit), { edit: true }); });
 $('#rgCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + REG.toCSV(recsOf())], { type: 'text/csv' })); a.download = 'registro-' + (curCar() || 'auto') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
 
@@ -361,12 +445,18 @@ $('#recSave').onclick = async () => {
   }
   if (RC.foto && !RC.edit) { try { const id = 'f' + n.rec.id; await fotoPut(id, RC.foto); n.rec.foto = id; } catch (e) {} }
   const antes = recsOf(), recs = antes.filter((x) => x.id !== n.rec.id); recs.push(n.rec); carSet('reg', recs);
+  // Una entrada nueva manda sobre la respuesta aproximada del tema, y anotar algo es empezar a seguirlo
+  const pzA = plazosOf(), tmA = temasSel(), tk = REG.temaDeTipo(t); let sigo = '';
+  if (!RC.edit) {
+    if (pzA[t]) { const pz = Object.assign({}, pzA); delete pz[t]; carSet('plazos', pz); }
+    if (tmA && tk && !tmA.includes(tk)) { carSet('temas', REG.TEMA_KEYS.filter((x) => tmA.includes(x) || x === tk)); sigo = ' Desde ahora sigo «' + REG.TEMAS[tk].n.replace(/ \(.*/, '') + '».'; }
+  }
   const fotoNueva = RC.foto && !RC.edit ? n.rec.foto : null;
   if (!RC.edit && REG.REINICIA.has(t) && $('#recRst').checked && car !== 'simulador') {
     const st = hlLoad(car); SALUD.addEvent(st, { t: Date.parse(n.rec.fecha + 'T12:00:00'), tipo: REG.TIPOS[t].n, texto: n.rec.nota, km: n.rec.km, codigos: (carLS('motor', {}).guardados || []).map((c) => c.codigo) }); LS.set(hlKey(car), st); HL.eval = null;
   }
   $('#rgMsg').textContent = '';
-  toast((RC.edit ? 'Corregido: ' : '¡Listo! Quedó anotado: ') + REG.TIPOS[t].n + (n.rec.costo ? ', ' + pesos(n.rec.costo) : n.rec.km != null && t === 'odometro' ? ', ' + REG.miles(n.rec.km) + ' km' : '') + '.', () => { carSet('reg', antes); if (fotoNueva) fotoDel(fotoNueva); });
+  toast((RC.edit ? 'Corregido: ' : '¡Listo! Quedó anotado: ') + REG.TIPOS[t].n + (n.rec.costo ? ', ' + pesos(n.rec.costo) : n.rec.km != null && t === 'odometro' ? ', ' + REG.miles(n.rec.km) + ' km' : '') + '.' + sigo, () => { carSet('reg', antes); if (!RC.edit) { carSet('plazos', pzA); if (sigo) carSet('temas', tmA); } if (fotoNueva) fotoDel(fotoNueva); });
   nextRec();
 };
 $('#recDel').onclick = () => { // se borra al toque y se puede deshacer; la foto recién se borra cuando ya no hay vuelta atrás
@@ -378,14 +468,17 @@ $('#recDel').onclick = () => { // se borra al toque y se puede deshacer; la foto
 // Voz y texto. El dictado lo hace Chrome (Web Speech); Claude convierte el texto en entradas.
 // "Registrar algo": dos opciones, hablar o sacar una foto. Sin internet o sin IA quedan los botones por tipo, que no dependen de nada.
 const ATAJOS = [['combustible', 'nafta', 'Nafta o gasoil'], ['seguro', 'escudo', 'Seguro'], ['lavado', 'lavado', 'Lavado'], ['aceite', 'gota', 'Cambio de aceite'], ['vtv', 'papel', 'VTV'], ['', 'mas', 'Otra cosa']];
-$('#vozTipos').innerHTML = ATAJOS.map((a) => '<button data-t="' + a[0] + '">' + ic(a[1]) + '<span>' + a[2] + '</span></button>').join('');
+// Con temas elegidos, los botones son los de esos temas: lo que la persona sigue está a un toque
+const atajos = () => { const tm = temasSel(); return tm && tm.length ? tm.map((k) => { const T = REG.TEMAS[k]; return [T.atajo, T.ic, T.na || REG.TIPOS[T.atajo].n]; }).concat([['', 'mas', 'Otra cosa']]) : ATAJOS; };
+const paintAtajos = () => { $('#vozTipos').innerHTML = atajos().map((a) => '<button data-t="' + a[0] + '">' + ic(a[1]) + '<span>' + a[2] + '</span></button>').join(''); };
+paintAtajos();
 $('#vozTipos').addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (!b) return; $('#dVoz').close(); if (b.dataset.t) openRec({ tipo: b.dataset.t, fecha: hoyIso() }, { fijo: true }); else openRec(null); });
 let rec0 = null, vozBase = '';
 function vozPaso(escribiendo) { $('#vozDos').hidden = escribiendo; $('#vozEsc').hidden = !escribiendo; }
 function openVoz() {
   const ia = iaLista(), voz = ia || !!SRx; // sin IA igual se puede hablar: el teléfono lee la frase con reglas simples
   $('#vozIA').hidden = !voz; $('#vozFoto').hidden = !ia; $('#vozMano').open = !ia; $('#vozAsk').textContent = ia ? 'Prefiero anotarlo yo' : voz ? 'O elegí qué fue' : '¿Qué querés anotar?';
-  $('#vozTxt').value = ''; $('#vozMsg').textContent = ''; vozPaso(false); $('#dVoz').showModal();
+  paintAtajos(); $('#vozTxt').value = ''; $('#vozMsg').textContent = ''; vozPaso(false); $('#dVoz').showModal();
 }
 function micStop() { if (rec0) { try { rec0.stop(); } catch (e) {} } }
 // Hablar: empieza a escuchar al toque y muestra lo que va entendiendo. Si el teléfono no puede, queda el cuadro para escribirlo.
@@ -515,7 +608,7 @@ $('#shDel').onclick = async () => {
 
 // ---- Modo demostración: un auto de ejemplo conectado (simulador) con un año de datos inventados.
 // Sirve para recorrer la app como alguien que ya la viene usando. Nada de esto se mezcla con los autos reales ni se comparte.
-const DEMO_KEYS = ['salud', 'reg', 'regcfg', 'viajes', 'motor', 'bat', 'odo', 'eventos', 'resumen'];
+const DEMO_KEYS = ['salud', 'reg', 'regcfg', 'viajes', 'motor', 'bat', 'odo', 'eventos', 'resumen', 'temas', 'plazos', 'amano'];
 function demoSeed() {
   const now = Date.now(), DAY = 86400000, hoy = hoyIso(), d = (n) => REG.iso(now - n * DAY), km0 = 76240, kmEn = (n) => km0 - Math.round(n * 31);
   const st = SALUD.demoState('sano'); st.info = { modelo: 'Chery Tiggo 2 1.5', anio: 2018, km: null, gnc: false, simulado: true }; delete st.escenario;
@@ -537,6 +630,8 @@ function demoSeed() {
     for (const off of [2, 12, 22]) add({ tipo: 'combustible', fecha: d(m * 30 + off), km: kmEn(m * 30 + off), costo: 58000 - m * 1800 + off * 150, litros: 38 + (off % 5), lugar: off === 12 ? 'Shell' : 'YPF', origen: off === 2 ? 'voz' : 'manual' });
   }
   LS.set('reg:demo', R);
+  // El auto de ejemplo sigue algunos temas, no todos: así se ve la app de alguien que eligió
+  LS.set('temas:demo', ['vtv', 'seguro', 'aceite', 'cubiertas', 'lavado', 'mecanica', 'gastos']); LS.set('plazos:demo', {}); LS.set('amano:demo', { tel: '0800 555 0100', poliza: '12.345.678' });
   const vj = []; for (let i = 0; i < 44; i++) { const t = now - (i * 0.68 + 0.2) * DAY; vj.push({ t: Math.round(t), km: +(6 + ((i * 7) % 23)).toFixed(1), min: 14 + ((i * 5) % 31), golpes: i % 9 === 0 ? 1 : 0, frenadas: i % 6 === 0 ? 1 : 0 }); }
   LS.set('viajes:demo', vj.reverse());
   LS.set('motor:demo', { t: now - 3600000, testigo: false, guardados: [], pendientes: [] });

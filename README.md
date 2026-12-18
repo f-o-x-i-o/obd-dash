@@ -22,6 +22,18 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 - **Registro**: mantenimiento, trámites y gastos del auto en un solo lugar (aceite, service, VTV, batería, cubiertas, lavado, seguro, patente, multas, combustible, peajes, accesorios). "Registrar algo" tiene dos opciones, hablar o sacar una foto; lo que entiende la IA siempre se confirma antes de guardar. Sin internet o sin IA quedan botones por tipo y un formulario corto. Cada entrada puede tener km, costo y próximo vencimiento; la app avisa por fecha o por km, muestra los gastos por mes y por rubro y exporta CSV. Al guardar o borrar hay un aviso con "Deshacer".
 - **Bajo el capó**: todo lo técnico (tablero OBD, osciloscopio, códigos, Salud del auto, registros, puente).
 
+## Temas: cada persona elige qué seguir
+
+La app no depende de que el usuario cargue todo. En "¿Qué querés seguir?" (Inicio en un auto nuevo, o Registro) se eligen los temas que importan: VTV, seguro, aceite y service, cubiertas, patente, lavado, batería/frenos/arreglos, gastos, choques y robos. Lo que no se elige no aparece ni avisa, y el estado de Inicio se calcula sólo con lo elegido.
+
+- **Una pregunta por tema.** "¿Cuándo vence la VTV?" o "¿Cuándo fue el último cambio de aceite?", con respuestas aproximadas ("en unos 3 meses", "no sé"). Con esa sola respuesta el tema ya avisa. La respuesta se guarda como plazo (`plazos:<auto>`), no como una entrada inventada del registro.
+- **El aviso se contesta.** Cuando algo vence, Inicio pregunta "¿Ya lo hiciste?": "Ya lo hice" anota la entrada con fecha de hoy y reprograma el aviso; "Todavía no" deja de insistir 7 días (3 para el lavado). Lo mismo en Registro.
+- **Sin castigo por los huecos.** No hay rachas ni porcentajes. Lo que no tiene fecha dice "Sin fecha todavía" y no cuenta como atraso. Los gastos aclaran que sólo cuentan lo anotado, y la sección no aparece si no se siguen ni se anotaron.
+- **A mano.** Con seguro o choques y robos elegidos, el teléfono del seguro o la grúa y el número de póliza quedan en Registro.
+- Quien ya usaba la app y nunca eligió sigue lo que ya tenía anotado. Anotar algo de un tema que no se seguía es empezar a seguirlo.
+
+**Lo que no está validado:** que elegir temas mejore el uso sostenido no se probó con usuarios; se apoya en estudios de registro personal en salud y finanzas (Epstein 2015, Cordeiro 2015, Choe 2017), y trasladarlo a autos es una estimación. Los plazos de "Todavía no" y las opciones de cada pregunta son valores de arranque. Capturas en `docs/temas/`.
+
 ## Modo demostración
 
 En Ajustes. Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. No toca los autos reales, no se comparte y al apagarlo lo inventado se borra.

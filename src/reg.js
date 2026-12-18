@@ -27,6 +27,26 @@ const REG = (() => {
     otro: { n: 'Otra cosa', grupo: 'gasto' }
   };
   const KEYS = Object.keys(TIPOS);
+
+  // Temas: lo que cada persona elige seguir. Lo que no se elige no aparece ni avisa; la app sirve igual con uno solo.
+  // q: la única pregunta con la que arranca un tema. modo atras = "¿cuándo fue la última vez?"; adelante = "¿cuándo vence?". ops: [texto, días].
+  const ADELANTE = [['Ya está vencido', -1], ['Este mes', 15], ['En unos 3 meses', 90], ['En unos 6 meses', 180]];
+  const TEMAS = {
+    vtv: { n: 'VTV', ic: 'papel', tipos: ['vtv'], atajo: 'vtv', q: { tipo: 'vtv', modo: 'adelante', t: '¿Cuándo vence la VTV?', ops: ADELANTE } },
+    seguro: { n: 'Seguro', ic: 'escudo', tipos: ['seguro'], atajo: 'seguro', q: { tipo: 'seguro', modo: 'adelante', t: '¿Cuándo vence el seguro o la próxima cuota?', ops: ADELANTE } },
+    aceite: { n: 'Aceite y service', ic: 'gota', tipos: ['aceite', 'service', 'filtros'], atajo: 'aceite', q: { tipo: 'aceite', modo: 'atras', t: '¿Cuándo fue el último cambio de aceite?', ops: [['Este mes', 15], ['Hace unos 3 meses', 90], ['Hace unos 6 meses', 180], ['Hace un año o más', 400]] } },
+    cubiertas: { n: 'Cubiertas', ic: 'rueda', tipos: ['gomas', 'rotacion', 'alineacion'], atajo: 'gomas' },
+    patente: { n: 'Patente', ic: 'papel', tipos: ['patente'], atajo: 'patente', q: { tipo: 'patente', modo: 'adelante', t: '¿Cuándo vence la próxima cuota de la patente?', ops: ADELANTE } },
+    lavado: { n: 'Lavado', ic: 'lavado', tipos: ['lavado'], atajo: 'lavado', q: { tipo: 'lavado', modo: 'atras', t: '¿Cuándo lo lavaste por última vez?', ops: [['Esta semana', 3], ['Hace unas 2 semanas', 14], ['Hace un mes o más', 35]] } },
+    mecanica: { n: 'Batería, frenos y arreglos', ic: 'llave', tipos: ['bateria', 'frenos', 'distribucion', 'reparacion'], atajo: 'reparacion', na: 'Arreglo en el taller' },
+    gastos: { n: 'Gastos (nafta, peajes, multas)', ic: 'plata', tipos: ['combustible', 'peaje', 'accesorios', 'multa', 'otro'], atajo: 'combustible', na: 'Nafta o gasoil' },
+    siniestros: { n: 'Choques y robos', ic: 'warn', tipos: ['siniestro'], atajo: 'siniestro', na: 'Choque o robo' }
+  };
+  const TEMA_KEYS = Object.keys(TEMAS);
+  const temaDeTipo = (tipo) => TEMA_KEYS.find((k) => TEMAS[k].tipos.includes(tipo)) || null;
+  // Quien todavía no eligió sigue lo que ya anotó: anotar algo es una forma de elegirlo
+  const temasDe = (recs) => TEMA_KEYS.filter((k) => (recs || []).some((r) => TEMAS[k].tipos.includes(r.tipo)));
+  const tiposDe = (temas) => { const s = new Set(['odometro']); for (const k of temas || []) if (TEMAS[k]) TEMAS[k].tipos.forEach((t) => s.add(t)); return s; };
   // Tipos que reinician la referencia de Salud del auto (lo normal del auto puede haber cambiado)
   const REINICIA = new Set(['service', 'reparacion', 'distribucion']);
 
@@ -121,18 +141,40 @@ const REG = (() => {
     return { km: Math.round(base.km + extra), base: base.km, desde: base.t, sumado: Math.round(extra), estimado: extra > 0 };
   }
 
-  // Vencimientos: por cada tipo, manda la última entrada. estado: vencido, pronto, ok.
-  function vencimientos(recs, cfg, hoy, kmNow) {
-    const out = [], last = {};
+  // Respuesta a la pregunta de un tema, convertida en un plazo: cuándo toca la próxima vez. No es una entrada del registro.
+  // resp: { dias } (opción aproximada), { fecha } (día exacto) o { nose: true }. Devuelve null si la fecha no sirve.
+  function plazoDe(tema, resp, hoy, cfg) {
+    const q = TEMAS[tema] && TEMAS[tema].q, r = resp || {};
+    if (!q) return null;
+    if (r.nose) return { sinDato: true, desde: hoy };
+    if (r.fecha != null && !isIso(r.fecha)) return null;
+    if (r.fecha == null && !Number.isFinite(r.dias)) return null;
+    if (q.modo === 'adelante') return { proxFecha: r.fecha || addDays(hoy, r.dias), aprox: !r.fecha, desde: hoy };
+    const ultima = r.fecha || addDays(hoy, -r.dias), iv = intervalo(q.tipo, cfg);
+    if (ms(ultima) > ms(hoy) + DAY) return null;
+    if (!iv.dias) return { sinDato: true, desde: hoy };
+    return { proxFecha: addDays(ultima, iv.dias), ultima, aprox: !r.fecha, desde: hoy };
+  }
+
+  // Vencimientos: por cada tipo, manda la última entrada. estado: vencido, pronto, ok, pospuesto, sin registro.
+  // opt.temas: los temas que sigue la persona; sólo esos avisan (sin opt se comporta como antes: avisa todo).
+  // opt.plazos: por tipo, { proxFecha, aprox } (respuesta a la pregunta del tema; manda hasta que se anote una entrada) y { hasta } ("todavía no": no insistir hasta ese día).
+  function vencimientos(recs, cfg, hoy, kmNow, opt) {
+    const out = [], last = {}, o = opt || {}, pzs = o.plazos || {}, tipos = o.temas ? tiposDe(o.temas) : null;
+    const preg = new Set((o.temas || []).filter((k) => TEMAS[k] && TEMAS[k].q).map((k) => TEMAS[k].q.tipo));
+    const falta = (tipo) => out.push({ tipo, nombre: TIPOS[tipo].n, estado: 'sin registro', texto: 'Todavía sin fecha.', dias: null, km: null, orden: 9e6 });
     for (const r of recs || []) { if (!last[r.tipo] || r.fecha > last[r.tipo].fecha || (r.fecha === last[r.tipo].fecha && (r.km || 0) > (last[r.tipo].km || 0))) last[r.tipo] = r; }
     for (const tipo of KEYS) {
-      const r = last[tipo], iv = intervalo(tipo, cfg);
+      if (tipos && !tipos.has(tipo)) continue;
+      const iv = intervalo(tipo, cfg), pz = pzs[tipo] || null;
       if (!iv.avisar) continue;
+      const r = pz && pz.proxFecha ? { proxFecha: pz.proxFecha, proxKm: null, fecha: pz.ultima || null } : last[tipo], aprox = !!(pz && pz.proxFecha && pz.aprox);
       if (!r) {
-        if (tipo === 'lavado' && iv.dias) out.push({ tipo, nombre: TIPOS[tipo].n, estado: 'sin registro', texto: 'Todavía no registraste un lavado.', dias: null, km: null, orden: 9e6 });
+        if (tipos) { if (preg.has(tipo)) falta(tipo); }
+        else if (tipo === 'lavado' && iv.dias) out.push({ tipo, nombre: TIPOS[tipo].n, estado: 'sin registro', texto: 'Todavía no registraste un lavado.', dias: null, km: null, orden: 9e6 });
         continue;
       }
-      if (r.proxKm == null && r.proxFecha == null) continue;
+      if (r.proxKm == null && r.proxFecha == null) { if (tipos && preg.has(tipo)) falta(tipo); continue; }
       const dias = r.proxFecha ? Math.round((ms(r.proxFecha) - ms(hoy)) / DAY) : null;
       const km = r.proxKm != null && kmNow != null ? r.proxKm - kmNow : null;
       const cercaD = tipo === 'lavado' ? 3 : 30, cercaK = 1000;
@@ -141,14 +183,20 @@ const REG = (() => {
       else if ((dias != null && dias <= cercaD) || (km != null && km <= cercaK)) estado = 'pronto';
       // Si ya venció por una de las dos cuentas (días o km), se dice sólo esa: "en 35 días o te pasaste" confunde
       const partes = [], vd = dias != null && dias < 0, vk = km != null && km < 0;
-      if (dias != null && (vd || !vk)) partes.push(vd ? 'venció hace ' + plural(-dias, 'día') : dias === 0 ? 'vence hoy' : 'en ' + plural(dias, 'día'));
+      const cuanto = (n) => (aprox ? masOMenos(n) : plural(n, 'día'));
+      if (dias != null && (vd || !vk)) partes.push(vd ? 'venció hace ' + cuanto(-dias) : dias === 0 ? 'vence hoy' : 'en ' + cuanto(dias));
       if (km != null && (vk || !vd)) partes.push(vk ? 'te pasaste ' + miles(-km) + ' km' : 'en ' + miles(km) + ' km');
       else if (km == null && r.proxKm != null && !vd) partes.push('a los ' + miles(r.proxKm) + ' km (no sé cuántos km tiene ahora)');
-      out.push({ tipo, nombre: TIPOS[tipo].n, estado, dias, km, proxFecha: r.proxFecha, proxKm: r.proxKm, ultimo: r.fecha, texto: partes.join(' o '), orden: estado === 'vencido' ? -1e6 + (dias || 0) : dias != null ? dias : km != null ? km / 40 : 9e5 });
+      // "Todavía no": sigue vencido, pero la app no insiste hasta el día acordado
+      const vencio = estado === 'vencido';
+      if (pz && pz.hasta && hoy < pz.hasta && estado !== 'ok') estado = 'pospuesto';
+      out.push({ tipo, nombre: TIPOS[tipo].n, estado, vencio, aprox, hasta: estado === 'pospuesto' ? pz.hasta : null, dias, km, proxFecha: r.proxFecha, proxKm: r.proxKm, ultimo: r.fecha, texto: partes.join(' o '), orden: estado === 'vencido' ? -1e6 + (dias || 0) : estado === 'pospuesto' ? 8e5 : dias != null ? dias : km != null ? km / 40 : 9e5 });
     }
     return out.sort((a, b) => a.orden - b.orden);
   }
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  // Una respuesta aproximada se devuelve aproximada: "unos 3 meses", no "92 días"
+  const masOMenos = (d) => (d < 12 ? 'unos días' : d < 45 ? 'unas ' + Math.max(2, Math.round(d / 7)) + ' semanas' : d < 340 ? 'unos ' + Math.round(d / 30) + ' meses' : d < 550 ? 'un año' : 'más de un año');
   const miles = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
   // Gastos: total, por rubro y por mes (los últimos `meses`, terminando en el mes de hoy)
@@ -178,6 +226,6 @@ const REG = (() => {
   // Lecturas de km que salen del propio registro
   const lecturas = (recs) => (recs || []).filter((r) => r.km != null).map((r) => ({ t: ms(r.fecha), km: r.km }));
 
-  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, num, deTexto, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
+  return { TIPOS, KEYS, TEMAS, TEMA_KEYS, temaDeTipo, temasDe, tiposDe, plazoDe, REINICIA, iso, isIso, addDays, num, deTexto, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
 })();
 if (typeof module !== 'undefined') module.exports = REG;

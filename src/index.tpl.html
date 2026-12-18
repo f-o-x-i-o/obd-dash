@@ -139,6 +139,15 @@ div.card{border-style:dashed;border-color:var(--line)}button.card{border-color:v
 .due li{font-size:17px}.due li>div{flex:1 1 190px}.due .est{display:inline-block;font-weight:600;color:var(--ok)}
 .due li[data-e=pronto] .est{color:var(--warn)}.due li[data-e=vencido] .est{color:#ff8080}.due li[data-e="sin registro"] .est{color:var(--mute)}
 .due button{min-height:48px;padding:0 14px;font-size:16px}
+.due li[data-e=pospuesto] .est{color:var(--mute)}
+.sigo{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:10px 0 0;font-size:16px}.sigo span{flex:1 1 200px}
+.mano{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:17px}.mano>div{flex:1 1 200px}.mano a{color:var(--acc);font-weight:600}
+#vHome .quick{flex-wrap:wrap;gap:10px}#vHome .quick button[data-no]{min-width:0;flex:1 1 120px;max-width:280px}#vHome .quick button[data-ya]{min-width:0;flex:1 1 150px;max-width:280px}
+#vHome .quick button.sec{flex-basis:100%;min-width:0;min-height:48px;border:0;background:none;color:var(--mute);font-size:16px;font-weight:400;text-decoration:underline}
+.temas button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--panel2))}.temas button[aria-pressed=false] .ic{color:var(--mute)}
+.temas button[aria-pressed=true]::after{content:'✓';margin-inline-start:auto;color:var(--acc);font-weight:700}
+.ops{display:grid;gap:10px;margin:0 0 8px}.ops button{min-height:60px;font-size:19px;font-weight:600;text-align:start}.ops button.ghost{font-weight:400;color:var(--mute)}
+#tmDia summary{min-height:52px;display:flex;align-items:center;color:var(--mute);font-size:17px;cursor:pointer}#tmErr{color:#ff8080}
 .rub{display:grid;grid-template-columns:minmax(90px,42%) 1fr auto;gap:6px 10px;align-items:center;font-size:16px;margin:10px 0}
 .rub i{display:block;height:10px;border-radius:5px;background:var(--acc);min-width:2px}
 .chart{width:100%;height:150px;display:block}
@@ -220,12 +229,17 @@ body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.f
   <div class="rgTop"><span id="rgPet"></span><p class="note" id="rgCar"></p></div>
   <div class="quick" id="rgQuick"></div>
   <p class="note" id="rgMsg" role="status"></p>
-  <h3>Lo que vence</h3>
+  <h3>Lo que seguís</h3>
   <ul class="due" id="rgDue"></ul>
+  <div class="sigo"><span class="mute" id="rgSigo"></span><button class="ghost" id="rgTemas">Elegir qué seguir</button></div>
+  <div id="rgMano" hidden><h3>A mano</h3><div class="mano" id="rgManoB"></div></div>
+  <div id="rgGas">
   <h3>Gastos</h3>
+  <p class="note">Sólo cuenta lo que anotaste.</p>
   <div class="tot" id="rgTot"></div>
   <div id="rgChart"></div>
   <div id="rgRub"></div>
+  </div>
   <h3>Todo lo anotado</h3>
   <div id="rgList"></div>
   <details class="rgMas"><summary>Más opciones</summary>
@@ -484,6 +498,35 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
     <details id="vozMano"><summary id="vozAsk">Prefiero anotarlo yo</summary>
       <div class="tipos" id="vozTipos"></div>
     </details>
+  </div>
+</dialog>
+
+<dialog id="dTemas" aria-labelledby="tmTit">
+  <div class="dh"><h2 id="tmTit"><span class="petS" data-pet="verde"></span>¿Qué querés seguir?</h2><button data-close>Cerrar</button></div>
+  <div class="db">
+    <div id="tmLista">
+      <p class="note">Tocá lo que te importa. Lo demás no aparece ni te avisa. Lo cambiás cuando quieras.</p>
+      <div class="tipos temas" id="tmList"></div>
+      <div class="row big"><button class="pri" id="tmOk">Listo</button></div>
+    </div>
+    <div id="tmPreg" hidden>
+      <p class="note" id="tmN"></p>
+      <p class="ask" id="tmQ"></p>
+      <p class="note">Más o menos alcanza.</p>
+      <div class="ops" id="tmOps"></div>
+      <details id="tmDia"><summary>Sé el día exacto</summary>
+        <div class="form"><label>Qué día<input type="date" id="tmFecha"></label><div class="row"><button id="tmFechaOk">Usar ese día</button></div></div>
+      </details>
+      <p id="tmErr" role="alert"></p>
+    </div>
+    <div id="tmMano" hidden>
+      <p class="note">Si te chocan o te roban, esto es lo primero que vas a buscar. No hace falta completarlo ahora.</p>
+      <div class="form">
+        <label>Teléfono del seguro o de la grúa<input type="tel" id="amTel" autocomplete="off"></label>
+        <label>Número de póliza<input type="text" id="amPol" autocomplete="off"></label>
+        <div class="row big"><button class="pri" id="amOk">Guardar</button><button class="ghost" id="amNo">Ahora no</button></div>
+      </div>
+    </div>
   </div>
 </dialog>
 
