@@ -91,7 +91,7 @@ body:not([data-view=capo]) #bAll{display:none}
 #hmMore[open] summary{color:var(--ink)}
 .hmFoot{text-align:center;color:var(--mute);font-size:14px;margin:18px 0 0}.hmFoot button{min-height:36px;border:0;background:none;color:var(--mute);padding:0 6px;text-decoration:underline}
 body[data-view=home] .conn>:not(#bConn):not(#bDisc):not(#bInstall){display:none}
-body[data-view=home][data-conn="0"] #st:not([data-k=err]){display:none}
+body[data-view=home] #st:not([data-k=err]){display:none}
 body[data-view=home] .top h1 span:not(.b){display:none}
 .txt{margin:14px 0;font-size:17px;line-height:1.55}
 .txt h3{margin:0 0 6px;font:600 20px/1.2 var(--num)}
@@ -404,6 +404,8 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 <dialog id="dCfg">
   <div class="dh"><h2>Ajustes</h2><button data-close>Cerrar</button></div>
   <div class="db">
+    <div class="form"><label class="chk"><input type="checkbox" id="demoOn"> Modo demostración</label></div>
+    <p class="note">Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. Tus autos y sus datos no se tocan; al apagarlo, lo inventado se borra.</p>
     <h3>Inteligencia artificial</h3>
     <p class="note">La IA (Claude) escribe el resumen de Inicio y lee lo que le dictás y las fotos de tickets y del tablero. Sin IA la app funciona igual, con textos fijos y carga a mano.</p>
     <div class="form">

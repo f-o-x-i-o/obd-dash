@@ -778,7 +778,7 @@ setInterval(async () => {
 // ---------- Salud del auto: avisos de cambio respecto del propio auto (cálculo en src/health.js) ----------
 const HL = { demo: null, eval: null, evalT: 0 };
 const hlKey = (vin) => 'salud:' + (vin || 'sin-vin');
-const hlVin = () => (S.connected && !S.demo ? carKey() : LS.get('lastCar', null) || LS.get('salud:lastVin', null));
+const hlVin = () => (LS.get('demoOn', false) ? 'demo' : S.connected && !S.demo ? carKey() : LS.get('lastCar', null) || LS.get('salud:lastVin', null));
 const hlLoad = (vin) => LS.get(hlKey(vin), null) || SALUD.newState();
 // Al cerrar cada conexión: resumen del viaje y guardado. El simulador de conexión no cuenta.
 async function healthTrip(se) {
@@ -862,7 +862,7 @@ $('#hlCards').addEventListener('click', (ev) => {
 const CARS = { list: LS.get('cars', []), byDev: LS.get('carByDev', {}) };
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 const carKey = () => S.car || 'sin-vin';
-const carName = (k) => { const c = CARS.list.find((x) => x.key === k); return c ? c.name : k && k.length === 17 ? 'Auto ' + k.slice(-6) : 'Sin elegir'; };
+const carName = (k) => { if (k === 'demo') return 'Auto de ejemplo'; const c = CARS.list.find((x) => x.key === k); return c ? c.name : k && k.length === 17 ? 'Auto ' + k.slice(-6) : 'Sin elegir'; };
 function saveCars() { LS.set('cars', CARS.list); LS.set('carByDev', CARS.byDev); }
 function addCar(key, name) { let c = CARS.list.find((x) => x.key === key); if (!c) { c = { key, name: name || carName(key) }; CARS.list.push(c); } else if (name) c.name = name; saveCars(); return c; }
 // Lo guardado antes de separar autos quedó como "sin-vin": pasa una sola vez al primer auto identificado.
@@ -892,7 +892,7 @@ function pickCar() {
   if (k) { setCar(k); return false; }
   setCar('sin-vin'); return true;
 }
-function paintCarSel() { $('#bCarSel').textContent = 'Auto: ' + (S.car === 'simulador' ? 'simulador' : carName(S.car || LS.get('lastCar', null))); }
+function paintCarSel() { $('#bCarSel').textContent = 'Auto: ' + (LS.get('demoOn', false) ? 'de ejemplo' : S.car === 'simulador' ? 'simulador' : carName(S.car || LS.get('lastCar', null))); }
 function openCars(ask) {
   const cur = S.car || LS.get('lastCar', null);
   $('#csNote').textContent = ask ? 'Este auto no informa su VIN. Elegí cuál es o creá uno nuevo: la app lo recuerda para este adaptador.'
@@ -1123,5 +1123,5 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('go'); setTimeout(() => sp.remove(), 400); } }, 900);
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo };
 }

@@ -14,7 +14,8 @@ const hace = (t) => { if (!t) return ''; const d = Math.floor((Date.now() - t) /
 const fechaAr = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '');
 
 // Auto que se está mirando: el conectado, o el último elegido
-const curCar = () => (S.connected && S.demo ? 'simulador' : hlVin() || null);
+const DEMO = { get on() { return LS.get('demoOn', false); } };
+const curCar = () => (DEMO.on ? 'demo' : S.connected && S.demo ? 'simulador' : hlVin() || null);
 const carLS = (p, d) => { const c = curCar(); return c ? LS.get(p + ':' + c, d) : d; };
 const carSet = (p, v) => { const c = curCar(); if (c) LS.set(p + ':' + c, v); };
 const recsOf = () => carLS('reg', []);
@@ -71,7 +72,7 @@ function kmNow() {
 }
 function armarContexto() {
   const car = curCar(), hoy = hoyIso(), st = car ? hlLoad(car) : SALUD.newState(), ev = SALUD.evaluate(st), info = st.info || {};
-  const live = S.connected && !S.demo && S.car === car;
+  const live = (S.connected && !S.demo && S.car === car) || (car === 'demo' && S.connected);
   const mo = carLS('motor', {}), k = kmNow(), recs = recsOf(), g = REG.gastos(recs, hoy, 12), bat = carLS('bat', null);
   const vj = carLS('viajes', []).filter((x) => Date.now() - x.t < 30 * 86400000);
   return {
@@ -125,7 +126,7 @@ function paintHome(force) {
   // Una sola frase: lo más importante. El resto está en "Ver más".
   const av = sm.rojo.concat(sm.amarillo);
   $('#hmLead').textContent = !car ? 'Elegí o creá tu auto para empezar.' : av.length ? av[0] + (av.length > 1 ? ' Y ' + (av.length - 1) + (av.length === 2 ? ' aviso más.' : ' avisos más.') : '') : sm.estado === 'gris' ? 'Conectá el adaptador y salí a andar.' : 'No quiere decir que esté sano: sólo que nada cambió.';
-  $('#hmFoot').innerHTML = (car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button> · ' : '') + '<button data-q="cfg">Ajustes</button>';
+  $('#hmFoot').innerHTML = (car === 'demo' ? '<button data-q="cfg">Auto de ejemplo, datos inventados</button> · ' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button> · ' : '') + '<button data-q="cfg">Ajustes</button>';
   const voto = cache && useIA ? cache.voto : 0;
   $('#hmTxt').innerHTML = (useIA ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
     (txt.que_hacer && txt.que_hacer.length ? '<ul>' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
@@ -178,7 +179,7 @@ function paintReg(force) {
   const car = curCar(), recs = recsOf(), hoy = hoyIso(), k = kmNow(), fil = $('#rgFil').value;
   const sig = JSON.stringify([car, recs, regCfg(), hoy, k, fil]);
   if (!force && sig === UI.regSig) return; UI.regSig = sig;
-  $('#rgCar').textContent = !car ? 'Elegí o creá tu auto para empezar a registrar.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' + (k.estimado ? ' (última lectura ' + REG.miles(k.base) + ' km más ' + REG.miles(k.sumado) + ' km de viajes con la app conectada: puede ser más)' : '') : ' · no sé el kilometraje: cargalo a mano o con una foto del tablero');
+  $('#rgCar').textContent = !car ? 'Elegí o creá tu auto para empezar a registrar.' : (car === 'simulador' ? 'Simulador' : carName(car)) + (car === 'demo' ? ' (modo demostración: todo lo que ves acá es inventado)' : '') + (k ? ' · ' + (k.estimado ? 'unos ' : '') + REG.miles(k.km) + ' km' + (k.estimado ? ' (última lectura ' + REG.miles(k.base) + ' km más ' + REG.miles(k.sumado) + ' km de viajes con la app conectada: puede ser más)' : '') : ' · no sé el kilometraje: cargalo a mano o con una foto del tablero');
   $('#rgQuick').innerHTML = car ? quickHtml() : '<button class="pri" data-q="auto">Elegir o crear mi auto</button>';
   const due = REG.vencimientos(recs, regCfg(), hoy, k ? k.km : null);
   $('#rgDue').innerHTML = due.length ? due.map((d) => '<li data-e="' + d.estado + '"><span class="dot"></span><div><b>' + esc(d.nombre) + '</b><br><span class="mute">' + esc(d.texto.charAt(0).toUpperCase() + d.texto.slice(1)) + (d.ultimo ? ' · última vez ' + fechaAr(d.ultimo) : '') + '</span></div><button data-done="' + d.tipo + '">Lo hice</button></li>').join('') : '<li><div class="mute">Todavía no hay vencimientos. Cargá una entrada (aceite, VTV, seguro) y la app te avisa cuando se acerque la próxima.</div></li>';
@@ -330,6 +331,7 @@ $('#ivList').addEventListener('change', (ev) => {
 // ---- Ajustes: IA y datos compartidos
 const SH = Object.assign({ on: false, viajes: true, registro: true, opiniones: true, anon: {} }, LS.get('compartir', {}));
 function paintCfg() {
+  $('#demoOn').checked = DEMO.on;
   $$('[name=iaModo]').forEach((r) => (r.checked = r.value === AI.cfg.modo));
   $('#iaSrv').hidden = AI.cfg.modo !== 'servidor'; $('#iaKey').hidden = AI.cfg.modo !== 'clave';
   $('#iaUrl').value = AI.cfg.url; $('#iaCod').value = ''; $('#iaCod').placeholder = AI.cfg.codigo ? 'Código guardado en este dispositivo' : ''; $('#iaClave').value = ''; $('#iaClave').placeholder = AI.cfg.clave ? 'Clave guardada en este dispositivo' : 'sk-ant-…';
@@ -357,7 +359,7 @@ $('#iaTest').onclick = async () => {
 };
 // Paquete para compartir: datos del auto, sin identificadores, sólo lo que el usuario tildó
 function paquete() {
-  const car = curCar(); if (!car || car === 'simulador') return null;
+  const car = curCar(); if (!car || car === 'simulador' || car === 'demo') return null;
   if (!SH.anon[car]) { const a = new Uint8Array(12); crypto.getRandomValues(a); SH.anon[car] = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); LS.set('compartir', SH); }
   const st = hlLoad(car), info = st.info || {}, p = { app: 'Foxio Car Diagnostics', version: APP_VERSION, instrucciones_ia: IA.PROMPT_V, anon: SH.anon[car], consentimiento: true, creado: new Date().toISOString(), auto: { modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc } };
   if (SH.viajes) { p.salud = { estado: SALUD.evaluate(st), viajes: st.trips, casos: st.events.map((e) => ({ t: e.t, tipo: e.tipo, km: e.km, codigos: e.codigos, antes: e.antes })) }; p.viajes = LS.get('viajes:' + car, []); p.motor = LS.get('motor:' + car, null); p.cruces = LS.get('eventos:' + car, []).map((e) => ({ t: e.t, codigo: e.codigo, golpe: !!e.hipotesis })); }
@@ -382,4 +384,41 @@ $('#shDel').onclick = async () => {
   try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos/' + anon, { method: 'DELETE', headers: { Authorization: 'Bearer ' + AI.cfg.codigo } }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Consentimiento retirado y datos borrados del servidor (' + (j.borrados || 0) + ' envíos).' : 'Consentimiento retirado, pero el servidor no pudo borrar: ' + (j.error || r.status) + '. Identificador: ' + anon; if (r.ok) { delete SH.anon[car]; LS.set('compartir', SH); } }
   catch (e) { $('#shMsg').textContent = 'Consentimiento retirado, pero no hay conexión con el servidor para borrar lo enviado. Probá de nuevo con señal. Identificador: ' + anon; }
 };
+
+// ---- Modo demostración: un auto de ejemplo conectado (simulador) con un año de datos inventados.
+// Sirve para recorrer la app como alguien que ya la viene usando. Nada de esto se mezcla con los autos reales ni se comparte.
+const DEMO_KEYS = ['salud', 'reg', 'regcfg', 'viajes', 'motor', 'bat', 'odo', 'eventos', 'resumen'];
+function demoSeed() {
+  const now = Date.now(), DAY = 86400000, hoy = hoyIso(), d = (n) => REG.iso(now - n * DAY), km0 = 76240, kmEn = (n) => km0 - Math.round(n * 31);
+  const st = SALUD.demoState('sano'); st.info = { modelo: 'Chery Tiggo 2 1.5', anio: 2018, km: null, gnc: false, simulado: true }; delete st.escenario;
+  LS.set('salud:demo', st);
+  const R = [], add = (o) => R.push(REG.normalizar(o, hoy, {}).rec);
+  add({ tipo: 'service', fecha: d(340), km: kmEn(340), costo: 310000, lugar: 'Taller Don Pepe', nota: 'Service de los 65.000' });
+  add({ tipo: 'vtv', fecha: d(347), km: kmEn(347), costo: 42000 });
+  add({ tipo: 'aceite', fecha: d(296), km: kmEn(296), costo: 98000, lugar: 'Lubricentro El Rápido', proxKm: kmEn(296) + 10000 });
+  add({ tipo: 'bateria', fecha: d(250), km: kmEn(250), costo: 185000, nota: 'Batería 12x65' });
+  add({ tipo: 'gomas', fecha: d(190), km: kmEn(190), costo: 520000, nota: 'Dos cubiertas delanteras' });
+  add({ tipo: 'multa', fecha: d(120), costo: 96000, nota: 'Exceso de velocidad' });
+  add({ tipo: 'accesorios', fecha: d(64), costo: 24000, nota: 'Escobillas' });
+  add({ tipo: 'peaje', fecha: d(20), costo: 7800 });
+  add({ tipo: 'odometro', fecha: d(3), km: kmEn(3), origen: 'foto' });
+  for (let m = 0; m < 12; m++) {
+    add({ tipo: 'seguro', fecha: d(m * 30 + 8), costo: 88000 - m * 2500, proxFecha: m === 0 ? REG.addDays(d(8), 30) : null, nota: 'Cuota mensual' });
+    if (m % 2 === 0) add({ tipo: 'patente', fecha: d(m * 30 + 15), costo: 54000 - m * 1500, nota: 'Cuota ARBA' });
+    if (m > 0) add({ tipo: 'lavado', fecha: d(m * 31 + 4), costo: 12000 - m * 300 });
+    for (const off of [2, 12, 22]) add({ tipo: 'combustible', fecha: d(m * 30 + off), km: kmEn(m * 30 + off), costo: 58000 - m * 1800 + off * 150, litros: 38 + (off % 5), lugar: off === 12 ? 'Shell' : 'YPF', origen: off === 2 ? 'voz' : 'manual' });
+  }
+  LS.set('reg:demo', R);
+  const vj = []; for (let i = 0; i < 44; i++) { const t = now - (i * 0.68 + 0.2) * DAY; vj.push({ t: Math.round(t), km: +(6 + ((i * 7) % 23)).toFixed(1), min: 14 + ((i * 5) % 31), golpes: i % 9 === 0 ? 1 : 0, frenadas: i % 6 === 0 ? 1 : 0 }); }
+  LS.set('viajes:demo', vj.reverse());
+  LS.set('motor:demo', { t: now - 3600000, testigo: false, guardados: [], pendientes: [] });
+  LS.set('bat:demo', { t: now - 3600000, v: 14.1, enMarcha: true });
+}
+function setDemo(on) {
+  if (on) { demoSeed(); LS.set('demoOn', true); if (!S.connected && !S.connecting) connect(true); }
+  else { LS.set('demoOn', false); for (const k of DEMO_KEYS) { try { localStorage.removeItem(k + ':demo'); } catch (e) {} } if (S.connected && S.demo) disconnect(); }
+  HL.eval = null; UI.sig = ''; UI.regSig = ''; paintCarSel(); paintStatus(); homeTick();
+}
+$('#demoOn').onchange = (ev) => { setDemo(ev.target.checked); $('#dCfg').close(); setView('home'); };
+if (DEMO.on) setTimeout(() => { if (!S.connected && !S.connecting) connect(true); }, 1200); // al reabrir la app en modo demostración
 setView('home');
