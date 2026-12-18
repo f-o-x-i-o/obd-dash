@@ -126,7 +126,8 @@ function paintHome(force) {
   // Una sola frase: lo más importante. El resto está en "Ver más".
   const av = sm.rojo.concat(sm.amarillo);
   $('#hmLead').textContent = !car ? 'Elegí o creá tu auto para empezar.' : av.length ? av[0] + (av.length > 1 ? ' Y ' + (av.length - 1) + (av.length === 2 ? ' aviso más.' : ' avisos más.') : '') : sm.estado === 'gris' ? 'Conectá el adaptador y salí a andar.' : 'No quiere decir que esté sano: sólo que nada cambió.';
-  $('#hmFoot').innerHTML = (car === 'demo' ? '<button data-q="cfg">Auto de ejemplo, datos inventados</button> · ' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button> · ' : '') + '<button data-q="cfg">Ajustes</button>';
+  $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span> · ' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button> · ' : '') + '<button data-q="cfg">Ajustes</button>' +
+    '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
   const voto = cache && useIA ? cache.voto : 0;
   $('#hmTxt').innerHTML = (useIA ? '<h3>' + esc(txt.titular) + '</h3>' : '') + txt.parrafos.map((p) => '<p>' + esc(p) + '</p>').join('') +
     (txt.que_hacer && txt.que_hacer.length ? '<ul>' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
@@ -420,5 +421,24 @@ function setDemo(on) {
   HL.eval = null; UI.sig = ''; UI.regSig = ''; paintCarSel(); paintStatus(); homeTick();
 }
 $('#demoOn').onchange = (ev) => { setDemo(ev.target.checked); $('#dCfg').close(); setView('home'); };
+$('#hmFoot').addEventListener('change', (ev) => { if (ev.target.id === 'hmDemo') { setDemo(ev.target.checked); window.scrollTo(0, 0); } });
+
+// ---- Versión nueva: la app la carga sola. Mira al abrir y cada vez que vuelve a estar a la vista.
+// No recarga con un adaptador real conectado ni con una ventana abierta, para no cortar un viaje ni perder lo que se está cargando.
+let updT = 0;
+async function checkUpdate() {
+  if (location.protocol !== 'https:' || Date.now() - updT < 60000 || !navigator.onLine) return; updT = Date.now();
+  try {
+    const m = (await (await fetch('./index.html?v=' + Date.now(), { cache: 'no-store' })).text()).match(/const APP_VERSION = '([^']+)'/);
+    if (!m || m[1] === APP_VERSION) return;
+    if ((S.connected && !S.demo) || S.connecting || document.querySelector('dialog[open]')) { updT = 0; return; }
+    if (sessionStorage.getItem('upd') === m[1]) return; // ya se intentó con esta versión: no entrar en un ciclo
+    sessionStorage.setItem('upd', m[1]);
+    try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {}
+    location.reload();
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setTimeout(checkUpdate, 2500); setInterval(checkUpdate, 300000);
 if (DEMO.on) setTimeout(() => { if (!S.connected && !S.connecting) connect(true); }, 1200); // al reabrir la app en modo demostración
 setView('home');
