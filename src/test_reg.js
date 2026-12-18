@@ -66,4 +66,8 @@ eq(dt('cargué 40 litros por 60 mil en YPF'), ['combustible', null, null, 60000,
 eq(dt('ayer me hicieron una multa de $96.000 en la ruta 2'), ['multa', R.addDays(hoy, -1), null, 96000, null, 'Ruta 2'], 'deTexto: multa');
 eq(dt('pagué la patente'), ['patente', null, null, null, null, null], 'deTexto: sin datos no inventa');
 eq(R.deTexto('algo raro', hoy).nota, 'algo raro', 'deTexto: si no entiende, lo deja como nota');
+// tipos sumados el 18/12: alineación y balanceo, rotación de cubiertas, siniestros
+eq(['alineacion', 'rotacion', 'siniestro', 'gomas', 'reparacion'].every((k) => R.TIPOS[k]), true, 'tipos: alineación, rotación, siniestro, cubiertas y reparación');
+eq([dt('alineación y balanceo, 45 mil')[0], dt('roté las cubiertas')[0], dt('ayer me chocaron de atrás')[0], dt('me robaron la rueda de auxilio')[0], dt('cambié las cuatro cubiertas')[0]], ['alineacion', 'rotacion', 'siniestro', 'siniestro', 'gomas'], 'deTexto: reconoce los tipos nuevos');
+eq(R.vencimientos([R.normalizar({ tipo: 'siniestro', fecha: hoy, nota: 'Choque leve' }, hoy, {}).rec], {}, hoy, null).some((v) => v.tipo === 'siniestro'), false, 'un siniestro no genera vencimientos');
 console.log(fails ? fails + ' pruebas fallaron' : 'Todas las pruebas pasaron');

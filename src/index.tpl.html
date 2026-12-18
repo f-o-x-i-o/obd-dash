@@ -222,7 +222,7 @@ body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.f
   <h3>Todo lo anotado</h3>
   <div id="rgList"></div>
   <details class="rgMas"><summary>Más opciones</summary>
-    <div class="tools"><label>Mostrar sólo <select id="rgFil"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Papeles e impuestos</option><option value="gasto">Gastos de todos los días</option><option value="dato">Kilómetros del tablero</option></select></label></div>
+    <div class="tools"><label>Mostrar sólo <select id="rgFil"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Papeles e impuestos</option><option value="siniestro">Siniestros</option><option value="gasto">Gastos de todos los días</option><option value="dato">Kilómetros del tablero</option></select></label></div>
     <div class="row"><button class="ghost" id="rgIv">Cada cuánto me avisa</button><button class="ghost" id="rgCsv">Descargar todo (planilla CSV)</button></div>
   </details>
 </div></section>
@@ -445,7 +445,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
       <details id="recMas"><summary>Más datos (no hace falta)</summary>
         <div class="form">
           <label>Dónde lo hiciste<input type="text" id="recLugar" autocomplete="off"></label>
-          <label>Algo más que quieras anotar<input type="text" id="recNota" autocomplete="off"></label>
+          <label><span id="recNotaT">Algo más que quieras anotar</span><input type="text" id="recNota" autocomplete="off"></label>
           <div class="two" id="recProx"><label>Avisarme a los (km)<input type="text" id="recPKm" inputmode="numeric" autocomplete="off"></label><label>Avisarme el día<input type="date" id="recPFecha"></label></div>
           <p class="note" id="recPNote"></p>
           <label class="chk" id="recRstL"><input type="checkbox" id="recRst"> Después de este arreglo el auto puede andar distinto: volver a aprender cómo anda (Salud del auto)</label>

@@ -256,12 +256,13 @@ const aB64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); 
 
 // Formulario de una entrada. Sirve para cargar a mano, para editar y para confirmar lo que entendió la IA.
 const RC = { cola: [], i: 0, edit: null, foto: null, origen: 'manual' };
-$('#recTipo').innerHTML = ['mant', 'tramite', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
+$('#recTipo').innerHTML = ['mant', 'tramite', 'siniestro', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', siniestro: 'Siniestros', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
 function recTipoChange() {
   const t = $('#recTipo').value, iv = REG.intervalo(t, regCfg()), ia = RC.origen !== 'manual' && !RC.edit;
   if (!ia) $('#recTit').textContent = (RC.edit ? 'Corregir: ' : 'Registrar: ') + REG.TIPOS[t].n.toLowerCase().replace(/^vtv/, 'VTV');
   $('#recLitL').hidden = t !== 'combustible'; $('#recCostoL').hidden = t === 'odometro'; $('#recKmOpc').hidden = t === 'odometro';
-  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje';
+  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje' || t === 'siniestro';
+  $('#recNotaT').textContent = t === 'siniestro' ? 'Qué pasó' : 'Algo más que quieras anotar'; if (t === 'siniestro' && !RC.edit) $('#recMas').open = true;
   $('#recRstL').hidden = !!RC.edit || !REG.REINICIA.has(t); $('#recRst').checked = REG.REINICIA.has(t); if (!$('#recRstL').hidden) $('#recMas').open = true;
   $('#recPNote').textContent = $('#recProx').hidden ? '' : iv.km || iv.dias ? 'Si lo dejás vacío, la app te avisa ' + [iv.km ? 'a los ' + REG.miles(iv.km) + ' km' : '', iv.dias ? (iv.dias % 365 === 0 ? 'en ' + iv.dias / 365 + (iv.dias === 365 ? ' año' : ' años') : 'a los ' + iv.dias + ' días') : ''].filter(Boolean).join(' o ') + '. Es un valor típico: se cambia en Registro, Más opciones.' : 'Si querés que te avise, poné cuándo toca la próxima.';
 }
