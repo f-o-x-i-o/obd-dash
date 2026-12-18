@@ -30,6 +30,8 @@ Fuera de Bajo el capó la app apunta a alguien que no sabe de autos ni de tecnol
 
 ## Inteligencia artificial
 
+**Estado actual (18/12): la IA, el dictado y la lectura de fotos están fuera de la interfaz.** La app funciona como una aplicación tradicional, con textos por reglas y carga a mano. Lo único de IA a la vista es el cuadro "Agente" de Inicio, que hoy sólo muestra un comentario de ejemplo en modo demostración; el agente real está planteado en el issue #16. El código de esta sección queda en el repo y se prueba con `localStorage.conIA = 1`.
+
 La clave de la API nunca va en la página. Dos modos, en Ajustes: un servidor propio que guarda la clave (`server/`, Cloudflare Worker) o una clave propia guardada sólo en el teléfono. Sin IA la app funciona con textos fijos y carga a mano. A la IA no se le manda el VIN ni la ubicación; "Ver qué se manda" muestra el contenido exacto.
 
 Antes de mostrar un texto de la IA, la app lo revisa y lo descarta si da plazos de falla, dice que el auto está sano o afirma una causa. Si el estado del auto cambia, el texto guardado deja de mostrarse y vuelve el fijo.

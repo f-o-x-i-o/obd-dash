@@ -31,7 +31,7 @@ const ctxR = Object.assign({}, ctxOk, { motor: { leido: '2026-12-17', testigo: t
 eq([IA.semaforo(ctxR).estado, IA.fijo(ctxR).que_hacer.length > 0], ['rojo', true], 'testigo y códigos: rojo, con qué hacer');
 eq([/mecánico/.test(IA.enCorto(ctxR).accion), /nada vencido/.test(IA.enCorto(ctxOk).texto), /sano/.test(IA.enCorto(ctxOk).texto + IA.enCorto(ctxOk).accion)], [true, true, false], 'frase de Inicio: dice qué hacer y no promete que el auto esté sano');
 const ctxV = Object.assign({}, ctxOk, { vencimientos: [{ tipo: 'vtv', nombre: 'VTV', estado: 'vencido', texto: 'venció hace 15 días' }] });
-eq([IA.enCorto(ctxV).texto, /hablando o con una foto/.test(IA.enCorto(ctxV).accion), IA.ejemplo(ctxV).que_hacer.length > 0], ['VTV: venció hace 15 días.', true, true], 'vencido: la frase lo nombra y manda a registrarlo');
+eq([IA.enCorto(ctxV).texto, /anotalo/.test(IA.enCorto(ctxV).accion), IA.ejemplo(ctxV).que_hacer.length > 0], ['VTV: venció hace 15 días.', true, true], 'vencido: la frase lo nombra y manda a registrarlo');
 const ctxA = Object.assign({}, ctxOk, { salud: { viajes: 30, numeros: [{ nombre: 'Mezcla', estado: 'cambió' }] }, vencimientos: [{ tipo: 'lavado', nombre: 'Lavado', estado: 'vencido', texto: 'venció hace 3 días' }] });
 eq([IA.semaforo(ctxA).estado, IA.fijo(ctxA).que_hacer.includes('Toca lavar el auto.')], ['amarillo', true], 'salud cambió y lavado vencido: amarillo');
 eq(IA.revisar(IA.fijo(ctxA)).ok && IA.revisar(IA.fijo(ctxR)).ok && IA.revisar(IA.fijo(ctx0)).ok, true, 'todos los textos fijos pasan la revisión');
@@ -68,5 +68,6 @@ const resp = (status, body) => async () => ({ ok: status < 300, status, json: as
   eq(await err({ modo: 'clave', clave: 'x' }, async () => { throw new TypeError('Failed to fetch'); }), 'Sin conexión con la IA.', 'sin señal');
   eq(await err({ modo: 'clave', clave: 'x' }, resp(200, { stop_reason: 'refusal', content: [] })), 'La IA no quiso responder este pedido.', 'pedido declinado');
   eq(await err({ modo: 'clave', clave: 'x' }, resp(200, { stop_reason: 'end_turn', content: [{ type: 'text', text: 'hola' }] })), 'La IA no devolvió datos válidos.', 'respuesta que no es JSON');
-  console.log(fails ? fails + ' pruebas fallaron' : 'Todas las pruebas pasaron');
+  eq([IA.AGENTE_EJ.length > 2, IA.AGENTE_EJ.every((t) => /^¡/.test(t) && IA.revisar({ titular: '', parrafos: [t], que_hacer: [], hipotesis: [] }).ok), IA.agenteEjemplo(0).texto !== IA.agenteEjemplo(1).texto], [true, true, true], 'agente de ejemplo: saluda, cambia de un día al otro y no promete plazos, causas ni que el auto esté sano');
+console.log(fails ? fails + ' pruebas fallaron' : 'Todas las pruebas pasaron');
 })();

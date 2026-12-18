@@ -20,7 +20,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   const shot = async (n) => { if (shots) await pg.screenshot({ path: path.join(shots, n + '.png'), fullPage: true }); };
   const txt = (s) => pg.locator(s).innerText();
   // dictado simulado: Chrome sin ventana no tiene micrófono. decir() hace lo que haría el usuario: toca, habla y toca «Listo».
-  await pg.addInitScript(() => { window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.__sr = this; } stop() { if (this.onend) this.onend(); } abort() {} }; });
+  await pg.addInitScript(() => { localStorage.setItem('conIA', '1'); window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.__sr = this; } stop() { if (this.onend) this.onend(); } abort() {} }; });
   const decir = async (boton, frase) => { await pg.click(boton); await pg.evaluate((f) => window.__sr.onresult({ results: [[{ transcript: f }]] }), frase); await pg.click(boton); await pg.waitForTimeout(400); };
 
   await pg.goto(url); await pg.waitForTimeout(1200);
@@ -31,7 +31,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   // crear auto
   await pg.click('[data-q=auto]'); await pg.fill('#csName', 'Tiggo'); await pg.click('#csAdd'); await pg.waitForTimeout(300);
   ok((await txt('#hmFoot')).startsWith('Tiggo'), 'auto creado y activo');
-  ok((await pg.locator('#vHome button:visible').count()) <= 3 && await pg.locator('#hmFoot .sw').isVisible() && (await pg.locator('.conn button:visible').count()) === 0 && (await txt('#hmLead')).length < 130, 'Inicio limpio: un botón, una frase, el resto plegado');
+  ok((await pg.locator('#vHome button:visible').count()) <= 4 && await pg.locator('#hmFoot .sw').isVisible() && (await pg.locator('.conn button:visible').count()) === 0 && (await txt('#hmLead')).length < 130, 'Inicio limpio: un botón, una frase, el resto plegado');
 
   // registro a mano
   await pg.click('.tabs [data-view=reg]');
@@ -161,6 +161,31 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   ok(/Tiggo/.test(await txt('#hmFoot')) && await pg.evaluate(() => !localStorage.getItem('reg:demo') && !__obd.S.connected && JSON.parse(localStorage.getItem('reg:' + JSON.parse(localStorage.getItem('lastCar')))).length >= 5), 'al apagarlo: se borra lo inventado y vuelve el auto propio, intacto');
   const rr = await pg.evaluate(() => __obd.runOp({ op: 'inicio' }).then((r) => r.ok && !!r.semaforo));
   ok(rr, 'puente: operación inicio');
+  ok(await pg.locator('#hmAg').isHidden(), 'fuera de la demostración no hay cuadro del agente');
+  // La app como se publica: tradicional, sin IA, sin micrófono y sin lectura de fotos en la interfaz
+  const cx2 = await br.newContext({ viewport: { width: 390, height: 844 } }), p2 = await cx2.newPage();
+  p2.on('pageerror', (e) => errs.push(e.message));
+  await p2.route('https://fonts.g*/**', (rt) => rt.abort()); let llamadas = 0; await p2.route('https://api.anthropic.com/**', (rt) => { llamadas++; rt.abort(); });
+  await p2.goto(url); await p2.waitForTimeout(1200);
+  await p2.click('[data-q=auto]'); await p2.fill('#csName', 'Tiggo'); await p2.click('#csAdd'); await p2.waitForTimeout(300);
+  await p2.evaluate(() => localStorage.setItem('ia', JSON.stringify({ modo: 'clave', clave: 'sk-ant-x', auto: true }))); await p2.reload(); await p2.waitForTimeout(1200);
+  await p2.click('[data-q=voz]');
+  ok(await p2.locator('#micBtn').isHidden() && await p2.locator('#vozFoto').isHidden() && (await p2.locator('#vozTipos button:visible').count()) === 6, 'tradicional: Registrar algo son los botones por tipo, sin micrófono ni foto');
+  if (shots) await p2.screenshot({ path: path.join(shots, '20-registrar-tradicional.png') });
+  await p2.click('#vozTipos [data-t=seguro]');
+  ok(await p2.locator('#recIAr').isHidden() && await p2.locator('#recCosto').isVisible(), 'tradicional: el formulario no ofrece dictar ni sacar foto');
+  await p2.fill('#recCosto', '58000'); if (shots) await p2.screenshot({ path: path.join(shots, '21-formulario-tradicional.png') }); await p2.click('#recSave'); await p2.waitForTimeout(400);
+  await p2.click('#hmMore summary'); await p2.waitForTimeout(900);
+  const hm = await p2.locator('#vHome').innerText();
+  ok(!/\bIA\b|inteligencia|hablando|voz|foto/i.test(hm) && (await p2.locator('[data-hm=ia]').count()) === 0, 'tradicional: Inicio no nombra la IA, la voz ni la foto, aunque haya una clave guardada');
+  ok(await p2.locator('#hmAg').isHidden(), 'tradicional: sin demostración no hay cuadro del agente');
+  await p2.click('[data-q=cfg]'); await p2.waitForTimeout(300);
+  ok(!/Inteligencia artificial|Claude|Anthropic/.test(await p2.locator('#dCfg').innerText()) && llamadas === 0, 'tradicional: Ajustes sin sección de IA y ninguna llamada a la IA');
+  if (shots) await p2.screenshot({ path: path.join(shots, '22-ajustes-tradicional.png') });
+  await p2.click('#dCfg [data-close]'); await p2.click('#hmFoot .sw'); await p2.waitForTimeout(1500); await p2.evaluate(() => scrollTo(0, 0));
+  ok(await p2.locator('#hmAg').isVisible() && (await p2.locator('#hmAgB p').first().innerText()).length > 30 && /^¡/.test(await p2.locator('#hmLead').innerText()) && /Ejemplo inventado/.test(await p2.locator('#hmAg').innerText()), 'demostración: cuadro del agente con un comentario de ejemplo, marcado como inventado');
+  if (shots) await p2.screenshot({ path: path.join(shots, '23-inicio-demo-agente.png') });
+  await cx2.close();
   ok(errs.length === 0, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await br.close(); srv.close();
   console.log(fails ? fails + ' pruebas fallaron' : 'Todas las pruebas pasaron');

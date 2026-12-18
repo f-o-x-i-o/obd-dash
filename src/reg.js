@@ -2,21 +2,24 @@
 // Los intervalos por defecto son valores típicos para arrancar: cada auto y cada uso son distintos, se ajustan en la app.
 const REG = (() => {
   const DAY = 86400000;
-  // grupo: mant (mantenimiento), tramite (papeles e impuestos), gasto (uso diario)
+  // grupo: mant (mantenimiento), tramite (papeles e impuestos), siniestro (choque, robo, incendio, granizo…), gasto (uso diario)
   const TIPOS = {
     aceite: { n: 'Cambio de aceite', grupo: 'mant', cadaKm: 10000, cadaDias: 365 },
     service: { n: 'Service', grupo: 'mant', cadaKm: 10000, cadaDias: 365 },
     filtros: { n: 'Filtros', grupo: 'mant' },
     bateria: { n: 'Batería', grupo: 'mant', cadaDias: 1460 },
-    gomas: { n: 'Cubiertas', grupo: 'mant', cadaKm: 50000 },
+    gomas: { n: 'Cambio de cubiertas', grupo: 'mant', cadaKm: 50000 },
+    rotacion: { n: 'Rotación de cubiertas', grupo: 'mant', cadaKm: 10000 },
+    alineacion: { n: 'Alineación y balanceo', grupo: 'mant', cadaKm: 10000 },
     frenos: { n: 'Frenos', grupo: 'mant' },
     distribucion: { n: 'Correa de distribución', grupo: 'mant', cadaKm: 60000, cadaDias: 1825 },
-    reparacion: { n: 'Reparación', grupo: 'mant' },
+    reparacion: { n: 'Reparación en el taller', grupo: 'mant' },
     lavado: { n: 'Lavado', grupo: 'mant', cadaDias: 30 },
     vtv: { n: 'VTV', grupo: 'tramite', cadaDias: 365 },
     seguro: { n: 'Seguro', grupo: 'tramite' },
     patente: { n: 'Patente (ARBA)', grupo: 'tramite' },
     multa: { n: 'Multa', grupo: 'tramite' },
+    siniestro: { n: 'Siniestro (choque, robo, incendio)', grupo: 'siniestro' },
     combustible: { n: 'Combustible', grupo: 'gasto' },
     peaje: { n: 'Peaje o estacionamiento', grupo: 'gasto' },
     accesorios: { n: 'Repuestos y accesorios', grupo: 'gasto' },
@@ -44,7 +47,7 @@ const REG = (() => {
   // Lee una frase dictada o escrita sin IA: saca tipo, monto, km, litros y fecha con reglas simples.
   // Es una ayuda para llenar el formulario: lo que no encuentra queda en null y el usuario siempre revisa antes de guardar.
   const PALABRAS = [['combustible', /nafta|gasoil|di[eé]sel|gnc|combustible|tanque/], ['seguro', /seguro/], ['vtv', /\bvtv\b|verificaci[oó]n/], ['patente', /patente|\barba\b/], ['multa', /multa|infracci[oó]n/],
-    ['lavado', /lav[eéoó]|lavado|lavadero/], ['aceite', /aceite/], ['service', /service|servicio/], ['gomas', /cubierta|goma|neum[aá]tico/], ['bateria', /bater[ií]a/], ['frenos', /freno|pastilla/],
+    ['lavado', /lav[eéoó]|lavado|lavadero/], ['aceite', /aceite/], ['service', /service|servicio/], ['siniestro', /choqu|chocaron|\bchoc[oó]\b|\brobo\b|robaron|incendi|siniestro|granizo/], ['alineacion', /aline|balance/], ['rotacion', /rotaci[oó]n|rot[eé] /], ['gomas', /cubierta|goma|neum[aá]tico/], ['bateria', /bater[ií]a/], ['frenos', /freno|pastilla/],
     ['peaje', /peaje|estacionamiento/], ['filtros', /filtro/], ['distribucion', /distribuci[oó]n/], ['accesorios', /escobilla|l[aá]mpara|repuesto|accesorio/], ['reparacion', /arregl|repar|mec[aá]nico|taller/]];
   function deTexto(texto, hoy) {
     const s = ' ' + String(texto || '').toLowerCase().replace(/\s+/g, ' ') + ' ', o = { tipo: null, fecha: null, km: null, costo: null, litros: null, lugar: null, nota: null };

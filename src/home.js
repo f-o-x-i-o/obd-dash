@@ -1,9 +1,13 @@
+// La app funciona como una aplicación tradicional: sin IA, sin micrófono y sin lectura de fotos en la interfaz (decisión del 18/12).
+// El código de IA, dictado y servidor queda en el repo para más adelante; vuelve a la interfaz sólo si en el navegador se guarda conIA = 1 (lo usan las pruebas).
+const CON_IA = (() => { try { return localStorage.getItem('conIA') === '1'; } catch (e) { return false; } })(), iaOn = () => CON_IA && IA.lista(AI.cfg);
 // ---------- Inicio, Registro y Ajustes (se inserta dentro de app.js; lógica en reg.js e ia.js) ----------
 const ICON = {
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5M12 17.3v.2"/>', q: '<path d="M9 9.5a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8M12 17.3v.2"/>',
   motor: '<path d="M7 9h7l2 2h2v2h2v4h-2v1h-4l-2 2H8l-2-2H4v-5h2z"/><path d="M9 9V6h4v3M8 6h6"/>',
   salud: '<path d="M3 12h4l2-5 4 10 2-5h6"/>', bat: '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M7 8V5.5h3V8M14 8V5.5h3V8M6.5 13.5h3M15 13.5h3M16.5 12v3"/>',
   llave: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3 2.5-2.5z"/>', plata: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.6.8-2.6 2 0 2.8 5.3 1.2 5.3 4 0 1.200-1.2 2-2.700 2-1.200 0-2.200-.5-2.700-1.400M12 6.300v1.800M12 16.100v1.800"/>',
+  robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.500 13v1.500M14.500 13v1.500M9.500 16.500h5M2.500 13v3M21.500 13v3"/><circle cx="12" cy="3.500" r="1"/>',
   ruta: '<path d="M8 20 10 4M16 20 14 4M12 6v2M12 11v2M12 16v2"/>', mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
   cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', nafta: '<path d="M5 20V5.500A1.500 1.500 0 0 1 6.500 4h6A1.500 1.500 0 0 1 14 5.500V20M3.500 20h12M7.500 7.500h4v3.500h-4z"/><path d="M14 12h1.500a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9.500L17.500 7"/>', gota: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/>', escudo: '<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.600 7 9 4.100-1.400 7-4.700 7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>', lavado: '<path d="M4 15.500 5.500 11h13l1.500 4.500V19H4zM7 19v1.500M17 19v1.500M7.500 15.500h.2M16.300 15.500h.2"/><path d="M8 4v2.500M12 3v3.500M16 4v2.500"/>', papel: '<rect x="5" y="4.500" width="14" height="16" rx="2"/><path d="M9 3.500h6v3H9zM8.800 13l2.200 2.200 4.200-4.400"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
 };
@@ -110,7 +114,7 @@ const firma = (c) => JSON.stringify([IA.semaforo(c), c.salud.numeros.map((n) => 
 const AI = { cfg: Object.assign({ modo: 'no', url: '', codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
 async function genResumen(manual) {
   const car = curCar(); if (!car || AI.busy) return;
-  if (!IA.lista(AI.cfg)) { if (manual) openCfg(); return; }
+  if (!iaOn()) { if (manual) openCfg(); return; }
   if (!navigator.onLine) { AI.err = 'Sin señal: muestro el texto fijo.'; UI.sig = ''; paintHome(true); return; }
   if (!manual && Date.now() - AI.last < 600000) return;
   const ctx = armarContexto(), f = firma(ctx);
@@ -130,26 +134,31 @@ function opinar(o) { const l = LS.get('opiniones', []); l.push(Object.assign({ t
 const bars = (vals, hi) => { const m = Math.max(1, ...vals), w = 100 / vals.length; return '<svg class="bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">' + vals.map((v, i) => '<rect x="' + (i * w + 1).toFixed(1) + '" y="' + (30 - Math.max(1, (v / m) * 28)).toFixed(1) + '" width="' + (w - 2).toFixed(1) + '" height="' + Math.max(1, (v / m) * 28).toFixed(1) + '" fill="' + (i === hi ? 'var(--acc)' : 'var(--line)') + '"/>').join('') + '</svg>'; };
 function paintHome(force) {
   const car = curCar(), ctx = armarContexto(), sm = IA.semaforo(ctx), f = firma(ctx);
-  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
-  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, IA.lista(AI.cfg), S.connected]);
+  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = CON_IA && !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
+  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, iaOn(), S.connected]);
   if (!force && sig === UI.sig) return; UI.sig = sig;
   // En modo demostración sin IA se muestra un texto de ejemplo con el aspecto del de la IA, armado con los datos inventados
   const ej = !useIA && car === 'demo', txt = useIA ? cache.res : ej ? IA.ejemplo(ctx) : IA.fijo(ctx), corto = IA.enCorto(ctx);
   $('#hmSem').dataset.e = sm.estado;
-  $('#hmLuz').innerHTML = ic(sm.estado === 'verde' ? 'ok' : sm.estado === 'gris' ? 'q' : 'warn');
+  $('#hmLuz').innerHTML = mascota(sm.estado); $('#hmNom').textContent = car === 'demo' ? 'Tu auto (de ejemplo)' : car ? ctx.auto.nombre : '';
   $('#hmTit').textContent = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' }[sm.estado];
   // Una sola frase: lo más importante. El resto está en "Ver más".
   const av = sm.rojo.concat(sm.amarillo);
-  $('#hmLead').textContent = !car ? 'Para empezar, decime cómo le decís a tu auto.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion;
+  const h = new Date().getHours(), saludo = h >= 5 && h < 12 ? '¡Buen día! ' : h >= 12 && h < 20 ? '¡Buenas tardes! ' : '¡Buenas noches! ';
+  $('#hmLead').textContent = saludo + (!car ? 'Para empezar, decime cómo le decís a tu auto.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion);
   const big = !!LS.get('letraGrande', false);
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
+  // Cuadro del agente: lo único de IA que queda a la vista. Sin servidor todavía, sólo se muestra el ejemplo del modo demostración.
+  const ag = car === 'demo' ? IA.agenteEjemplo(Date.now() / 864e5) : null;
+  $('#hmAg').hidden = !ag;
+  if (ag) $('#hmAgB').innerHTML = '<p>' + ic('robot') + esc(ag.texto.replace(/^¡[^!]*! /, '')) + '</p><p class="pie">' + esc(ag.pie) + '</p>';
   const voto = cache && useIA ? cache.voto : 0;
-  $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) !== 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+  $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) < 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     txt.parrafos.map((p) => '<p>' + esc(p).replace(/^([^:.]{3,14}):/, '<b>$1</b>') + '</p>').join('') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
-    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
-    (AI.busy || !IA.lista(AI.cfg) ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej && CON_IA ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
+    (AI.busy || !iaOn() ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
     (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
   // Tarjetas
@@ -192,7 +201,7 @@ function quick(ev) {
 }
 // Al abrir "Ver más" el detalle sube al borde de arriba: se lee sin tener que deslizar
 $('#hmMore').addEventListener('toggle', () => { if ($('#hmMore').open) $('#hmMore').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
-$('#hmSem').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; }); // tocar el semáforo abre el detalle
+$('#hmLuz').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; $('#hmLuz').classList.remove('salto'); void $('#hmLuz').offsetWidth; $('#hmLuz').classList.add('salto'); }); // tocar el robot agranda o achica el globo
 $('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick); $('#hmFoot').addEventListener('click', quick); $('#hmFoot2').addEventListener('click', quick);
 
 // ---- Registro
@@ -228,16 +237,32 @@ async function achicar(file, max, q) {
   cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
   return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('No pude preparar la foto.'))), 'image/jpeg', q));
 }
+// El auto como personaje: los faros son los ojos y la parrilla es la boca. La cara cambia con el estado; el color de fondo también.
+// Dibujo propio. Va con aria-hidden: lo que dice el estado está siempre en el texto.
+function mascota(e) {
+  const boca = { verde: '<path d="M39 61q9 9 18 0" />', amarillo: '<path d="M40 64q4-4 8 0t8 0"/>', rojo: '<path d="M40 66q8-8 16 0"/>', gris: '<circle cx="48" cy="63" r="2.600"/>' }[e] || '';
+  const cejas = e === 'rojo' ? '<path d="M23 49l10-3M73 49l-10-3"/>' : e === 'amarillo' ? '<path d="M24 46l10-2M62 45l10 3"/>' : '';
+  const extra = e === 'verde' ? '<circle cx="21" cy="64" r="3.200" fill="#f39a8b" stroke="none"/><circle cx="75" cy="64" r="3.200" fill="#f39a8b" stroke="none"/>' : e === 'rojo' ? '<path d="M79 30q4 6 0 9-4-3 0-9z" fill="#8fd0ff"/>' : e === 'gris' ? '<path d="M70 13q5-5 9-1 2 4-4 7v3M75 27v.500" fill="none"/>' : '';
+  const mira = e === 'gris' ? -1.5 : e === 'rojo' ? 1.5 : 0;
+  return '<svg class="pet" viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="#1b2126" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round">' +
+    '<g class="petC"><rect x="20" y="70" width="13" height="10" rx="4" fill="#1b2126"/><rect x="63" y="70" width="13" height="10" rx="4" fill="#1b2126"/>' +
+    '<path d="M27 45q2-20 21-20t21 20z" fill="#fff7ea"/><path d="M33 44q2-13 15-13t15 13z" fill="#9fd4f2"/>' +
+    '<rect x="13" y="43" width="70" height="31" rx="13" fill="#fff7ea"/>' +
+    '<path d="M13 52l-5-3v-5l5 1M83 52l5-3v-5l-5 1" fill="#fff7ea"/>' +
+    '<g class="petO"><circle cx="30" cy="56" r="7" fill="#fff"/><circle cx="66" cy="56" r="7" fill="#fff"/><circle cx="30" cy="' + (56 + mira) + '" r="3" fill="#1b2126" stroke="none"/><circle cx="66" cy="' + (56 + mira) + '" r="3" fill="#1b2126" stroke="none"/></g>' +
+    cejas + boca + extra + '</g></svg>';
+}
 const aB64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
 
 // Formulario de una entrada. Sirve para cargar a mano, para editar y para confirmar lo que entendió la IA.
 const RC = { cola: [], i: 0, edit: null, foto: null, origen: 'manual' };
-$('#recTipo').innerHTML = ['mant', 'tramite', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
+$('#recTipo').innerHTML = ['mant', 'tramite', 'siniestro', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', siniestro: 'Siniestros', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
 function recTipoChange() {
   const t = $('#recTipo').value, iv = REG.intervalo(t, regCfg()), ia = RC.origen !== 'manual' && !RC.edit;
   if (!ia) $('#recTit').textContent = (RC.edit ? 'Corregir: ' : 'Registrar: ') + REG.TIPOS[t].n.toLowerCase().replace(/^vtv/, 'VTV');
   $('#recLitL').hidden = t !== 'combustible'; $('#recCostoL').hidden = t === 'odometro'; $('#recKmOpc').hidden = t === 'odometro';
-  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje';
+  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje' || t === 'siniestro';
+  $('#recNotaT').textContent = t === 'siniestro' ? 'Qué pasó' : 'Algo más que quieras anotar'; if (t === 'siniestro' && !RC.edit) $('#recMas').open = true;
   $('#recRstL').hidden = !!RC.edit || !REG.REINICIA.has(t); $('#recRst').checked = REG.REINICIA.has(t); if (!$('#recRstL').hidden) $('#recMas').open = true;
   $('#recPNote').textContent = $('#recProx').hidden ? '' : iv.km || iv.dias ? 'Si lo dejás vacío, la app te avisa ' + [iv.km ? 'a los ' + REG.miles(iv.km) + ' km' : '', iv.dias ? (iv.dias % 365 === 0 ? 'en ' + iv.dias / 365 + (iv.dias === 365 ? ' año' : ' años') : 'a los ' + iv.dias + ' días') : ''].filter(Boolean).join(' o ') + '. Es un valor típico: se cambia en Registro, Más opciones.' : 'Si querés que te avise, poné cuándo toca la próxima.';
 }
@@ -269,11 +294,11 @@ async function showRec() {
   const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
   $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
 }
-const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SRx = CON_IA ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 let fotoPista = 'ticket', fotoDestino = '';
 // Llenar el formulario hablando o con una foto. Lo que no se dijo o no se ve queda vacío; nada se guarda sin tocar Guardar.
 let recF = null, recFtxt = '';
-const iaLista = () => IA.lista(AI.cfg) && navigator.onLine;
+const iaLista = () => iaOn() && navigator.onLine;
 function recIAinit() {
   if (recF) { try { recF.abort(); } catch (e) {} recF = null; }
   $('#recMic').hidden = !SRx; $('#recCam').hidden = !iaLista(); $('#recIAr').hidden = $('#recMic').hidden && $('#recCam').hidden;
@@ -387,7 +412,7 @@ $('#vozGo').onclick = async () => {
 };
 // Foto de un ticket o del tablero
 const vozAviso = (m) => { if (!$('#dVoz').open) openVoz(); $('#vozIA').hidden = false; vozPaso(false); $('#vozMano').open = true; $('#vozMsg').textContent = m; };
-function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
+function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!iaOn()) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
 $('#fotoIn').onchange = async (ev) => {
   const f = ev.target.files && ev.target.files[0]; if (!f) return;
   const enForm = fotoDestino === 'form' && $('#dRec').open; fotoDestino = '';
@@ -439,20 +464,20 @@ function paintCfg() {
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
   $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
 }
-function openCfg() { $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+function openCfg() { $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
 $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
 function saveIa() {
   AI.cfg.modo = ($$('[name=iaModo]').find((r) => r.checked) || {}).value || 'no';
   AI.cfg.url = $('#iaUrl').value.trim(); if ($('#iaCod').value.trim()) AI.cfg.codigo = $('#iaCod').value.trim(); if ($('#iaClave').value.trim()) AI.cfg.clave = $('#iaClave').value.trim();
   AI.cfg.auto = $('#iaAuto').checked; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
-  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : IA.lista(AI.cfg) ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
+  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : iaOn() ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
 }
 $('#iaSave').onclick = saveIa;
 $('#iaForget').onclick = () => { AI.cfg.codigo = ''; AI.cfg.clave = ''; AI.cfg.modo = 'no'; LS.set('ia', AI.cfg); UI.sig = ''; paintCfg(); $('#iaMsg').textContent = 'Listo: no queda ninguna clave ni código en este dispositivo.'; };
 $('#iaVer').onclick = () => { const p = $('#iaPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(IA.limpiar(armarContexto()), null, 1); };
 $('#iaTest').onclick = async () => {
-  saveIa(); if (!IA.lista(AI.cfg)) return;
+  saveIa(); if (!iaOn()) return;
   $('#iaMsg').textContent = 'Probando…';
   try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto('ayer lavé el auto, 8 mil pesos', hoyIso(), REG.TIPOS)); $('#iaMsg').textContent = out && out.entradas && out.entradas[0] && out.entradas[0].tipo === 'lavado' ? 'Funciona: la IA entendió la frase de prueba.' : 'La IA contestó, pero no como esperaba: ' + JSON.stringify(out).slice(0, 200); }
   catch (e) { $('#iaMsg').textContent = e.message; }

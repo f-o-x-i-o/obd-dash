@@ -83,11 +83,23 @@ button.ghost{background:transparent}
 body:not([data-view=capo]) #bAll{display:none}
 .view{padding-bottom:110px}
 .ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.sem{display:grid;justify-items:center;text-align:center;gap:14px;margin:0;padding:clamp(36px,9vh,80px) 8px 28px}
-.sem .luz{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--edge);color:#0f1316}
-.sem .luz .ic{width:60px;height:60px;stroke-width:2.2}
+/* Inicio: el robot cuenta las novedades en un globo; el color del robot es el estado. El globo se agranda con Ver más. */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sem{display:grid;justify-items:center;margin:0;padding:clamp(18px,5vh,44px) 0 24px}
+.sem .luz{width:124px;height:124px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--edge);border:6px solid var(--bg);margin-bottom:-34px;position:relative;z-index:1}
+.sem .luz .pet{width:104px;height:104px}
 .sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
-.sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--ink);font-size:19px;line-height:1.4;max-width:26ch}
+.globo{width:100%;box-sizing:border-box;padding:44px 18px 0;border:1px solid var(--edge);border-radius:26px;background:var(--panel);text-align:start}
+.globo>p,#hmAgB p{margin:0 0 14px;color:var(--ink);font-size:19px;line-height:1.45}
+#hmAgB p.pie{font-size:14px;color:var(--mute)}
+.globo .cards .card{background:var(--bg)}
+#hmNom{margin:0 0 4px;font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}#hmNom:empty{display:none}
+#hmAgB p .ic{width:24px;height:24px;vertical-align:-5px;margin-right:8px;color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){
+.pet .petC{animation:respira 4s ease-in-out infinite;transform-origin:48px 80px}.pet .petO{animation:pestanea 5.5s infinite;transform-origin:48px 56px}
+.luz.salto .pet{animation:salto .5s ease-out}
+@keyframes respira{0%,100%{transform:none}50%{transform:scale(1.03,.97)}}@keyframes pestanea{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes salto{0%,100%{transform:none}40%{transform:translateY(-12px)}70%{transform:translateY(0) scale(1.06,.94)}}
+}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
 #hmMore[open] summary{color:var(--ink)}#hmMore[open]{min-height:calc(100dvh - 96px)}
@@ -178,14 +190,22 @@ body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.f
 <div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastUndo" hidden>Deshacer</button></div>
 
 <section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
-  <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><h2 id="hmTit">Cargando…</h2><p id="hmLead"></p></div>
-  <div class="quick" id="hmQuick"></div>
+  <div class="sem" id="hmSem" data-e="gris">
+    <button class="luz" id="hmLuz" aria-label="Ver más o menos"></button>
+    <div class="globo">
+      <h2 id="hmTit" class="vh">Cargando…</h2>
+      <p id="hmNom"></p>
+      <p id="hmLead"></p>
+      <div id="hmAg" hidden><div id="hmAgB"></div></div>
   <details id="hmMore"><summary>Ver más</summary>
     <div class="txt" id="hmTxt"></div>
     <div class="cards" id="hmCards"></div>
     <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano.</p>
     <p class="hmFoot" id="hmFoot2"><button data-q="cfg">Ajustes</button></p>
   </details>
+    </div>
+  </div>
+  <div class="quick" id="hmQuick"></div>
   <p class="hmFoot" id="hmFoot"></p>
 </div></section>
 
@@ -202,7 +222,7 @@ body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.f
   <h3>Todo lo anotado</h3>
   <div id="rgList"></div>
   <details class="rgMas"><summary>Más opciones</summary>
-    <div class="tools"><label>Mostrar sólo <select id="rgFil"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Papeles e impuestos</option><option value="gasto">Gastos de todos los días</option><option value="dato">Kilómetros del tablero</option></select></label></div>
+    <div class="tools"><label>Mostrar sólo <select id="rgFil"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Papeles e impuestos</option><option value="siniestro">Siniestros</option><option value="gasto">Gastos de todos los días</option><option value="dato">Kilómetros del tablero</option></select></label></div>
     <div class="row"><button class="ghost" id="rgIv">Cada cuánto me avisa</button><button class="ghost" id="rgCsv">Descargar todo (planilla CSV)</button></div>
   </details>
 </div></section>
@@ -425,7 +445,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
       <details id="recMas"><summary>Más datos (no hace falta)</summary>
         <div class="form">
           <label>Dónde lo hiciste<input type="text" id="recLugar" autocomplete="off"></label>
-          <label>Algo más que quieras anotar<input type="text" id="recNota" autocomplete="off"></label>
+          <label><span id="recNotaT">Algo más que quieras anotar</span><input type="text" id="recNota" autocomplete="off"></label>
           <div class="two" id="recProx"><label>Avisarme a los (km)<input type="text" id="recPKm" inputmode="numeric" autocomplete="off"></label><label>Avisarme el día<input type="date" id="recPFecha"></label></div>
           <p class="note" id="recPNote"></p>
           <label class="chk" id="recRstL"><input type="checkbox" id="recRst"> Después de este arreglo el auto puede andar distinto: volver a aprender cómo anda (Salud del auto)</label>
@@ -473,6 +493,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   <div class="db">
     <div class="form"><label class="chk"><input type="checkbox" id="demoOn"> Modo demostración</label></div>
     <p class="note">Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. Tus autos y sus datos no se tocan; al apagarlo, lo inventado se borra.</p>
+    <div data-ia hidden>
     <h3>Inteligencia artificial</h3>
     <p class="note">La IA (Claude) escribe el resumen de Inicio y lee lo que le dictás y las fotos de tickets y del tablero. Sin IA la app funciona igual, con textos fijos y carga a mano.</p>
     <div class="form">
@@ -488,6 +509,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
     </div>
     <p class="note"><b>Qué se manda a la IA.</b> El estado que ves en Inicio: marca, modelo, año y km si los cargaste, códigos de falla, estados de Salud del auto, vencimientos, total de gastos y cantidad de viajes. Al dictar, el texto; al sacar una foto, la foto. <b>Nunca</b> el VIN ni la ubicación. Las fotos de tickets pueden tener tu nombre o la patente: revisalas antes de mandarlas.</p>
     <p class="note"><b>Qué no está validado.</b> La lectura de tickets y tableros por foto depende de la foto y del formato de cada comercio: por eso siempre te muestra lo que entendió antes de guardar. Los textos de la IA pasan una revisión automática que descarta plazos de falla y frases como "está sano", pero pueden tener errores.</p>
+    </div>
 
     <h3>Ayudar a mejorar la app</h3>
     <p class="note">Hoy los métodos de la app se calibraron con datos públicos, que no alcanzan para medir con cuánta anticipación avisa. Si compartís los datos de tu auto (no los tuyos), se puede medir y mejorar. Es opcional, está apagado y lo podés retirar cuando quieras; la app funciona igual.</p>
@@ -1303,21 +1325,24 @@ const SALUD = (() => {
 // Los intervalos por defecto son valores típicos para arrancar: cada auto y cada uso son distintos, se ajustan en la app.
 const REG = (() => {
   const DAY = 86400000;
-  // grupo: mant (mantenimiento), tramite (papeles e impuestos), gasto (uso diario)
+  // grupo: mant (mantenimiento), tramite (papeles e impuestos), siniestro (choque, robo, incendio, granizo…), gasto (uso diario)
   const TIPOS = {
     aceite: { n: 'Cambio de aceite', grupo: 'mant', cadaKm: 10000, cadaDias: 365 },
     service: { n: 'Service', grupo: 'mant', cadaKm: 10000, cadaDias: 365 },
     filtros: { n: 'Filtros', grupo: 'mant' },
     bateria: { n: 'Batería', grupo: 'mant', cadaDias: 1460 },
-    gomas: { n: 'Cubiertas', grupo: 'mant', cadaKm: 50000 },
+    gomas: { n: 'Cambio de cubiertas', grupo: 'mant', cadaKm: 50000 },
+    rotacion: { n: 'Rotación de cubiertas', grupo: 'mant', cadaKm: 10000 },
+    alineacion: { n: 'Alineación y balanceo', grupo: 'mant', cadaKm: 10000 },
     frenos: { n: 'Frenos', grupo: 'mant' },
     distribucion: { n: 'Correa de distribución', grupo: 'mant', cadaKm: 60000, cadaDias: 1825 },
-    reparacion: { n: 'Reparación', grupo: 'mant' },
+    reparacion: { n: 'Reparación en el taller', grupo: 'mant' },
     lavado: { n: 'Lavado', grupo: 'mant', cadaDias: 30 },
     vtv: { n: 'VTV', grupo: 'tramite', cadaDias: 365 },
     seguro: { n: 'Seguro', grupo: 'tramite' },
     patente: { n: 'Patente (ARBA)', grupo: 'tramite' },
     multa: { n: 'Multa', grupo: 'tramite' },
+    siniestro: { n: 'Siniestro (choque, robo, incendio)', grupo: 'siniestro' },
     combustible: { n: 'Combustible', grupo: 'gasto' },
     peaje: { n: 'Peaje o estacionamiento', grupo: 'gasto' },
     accesorios: { n: 'Repuestos y accesorios', grupo: 'gasto' },
@@ -1345,7 +1370,7 @@ const REG = (() => {
   // Lee una frase dictada o escrita sin IA: saca tipo, monto, km, litros y fecha con reglas simples.
   // Es una ayuda para llenar el formulario: lo que no encuentra queda en null y el usuario siempre revisa antes de guardar.
   const PALABRAS = [['combustible', /nafta|gasoil|di[eé]sel|gnc|combustible|tanque/], ['seguro', /seguro/], ['vtv', /\bvtv\b|verificaci[oó]n/], ['patente', /patente|\barba\b/], ['multa', /multa|infracci[oó]n/],
-    ['lavado', /lav[eéoó]|lavado|lavadero/], ['aceite', /aceite/], ['service', /service|servicio/], ['gomas', /cubierta|goma|neum[aá]tico/], ['bateria', /bater[ií]a/], ['frenos', /freno|pastilla/],
+    ['lavado', /lav[eéoó]|lavado|lavadero/], ['aceite', /aceite/], ['service', /service|servicio/], ['siniestro', /choqu|chocaron|\bchoc[oó]\b|\brobo\b|robaron|incendi|siniestro|granizo/], ['alineacion', /aline|balance/], ['rotacion', /rotaci[oó]n|rot[eé] /], ['gomas', /cubierta|goma|neum[aá]tico/], ['bateria', /bater[ií]a/], ['frenos', /freno|pastilla/],
     ['peaje', /peaje|estacionamiento/], ['filtros', /filtro/], ['distribucion', /distribuci[oó]n/], ['accesorios', /escobilla|l[aá]mpara|repuesto|accesorio/], ['reparacion', /arregl|repar|mec[aá]nico|taller/]];
   function deTexto(texto, hoy) {
     const s = ' ' + String(texto || '').toLowerCase().replace(/\s+/g, ' ') + ' ', o = { tipo: null, fecha: null, km: null, costo: null, litros: null, lugar: null, nota: null };
@@ -1590,7 +1615,7 @@ const IA = (() => {
     if (sm.rojo.length) return { texto: sm.rojo[0], accion: 'Llevalo a un mecánico de confianza.' + mas };
     if (sm.amarillo.length > venc.length) return { texto: sm.amarillo[0], accion: 'Conviene hacerlo revisar.' + mas };
     const v0 = venc.find((v) => v.tipo !== 'lavado') || venc[0]; // el lavado nunca tapa algo más importante
-    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: 'Cuando lo laves, anotalo acá.' + mas } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: 'Cuando lo hagas, registralo hablando o con una foto.' + mas };
+    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: 'Cuando lo laves, anotalo acá.' + mas } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: 'Cuando lo hagas, anotalo acá.' + mas };
     if (sm.estado === 'gris') return { texto: 'Anotá lo que le hacés y lo que gastás.', accion: 'Yo te aviso cuando venza algo.' };
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto')[0];
     if (prox) return { texto: 'No tenés nada vencido.', accion: 'Lo próximo: ' + minus(prox.nombre) + ', ' + prox.texto + '.' };
@@ -1608,10 +1633,20 @@ const IA = (() => {
     if (!sm.rojo.length && !venc.length && !prox.length) p.push('Nada vencido ni por vencer.');
     if (m.leido && !sm.rojo.length) p.push('Motor: sin avisos de falla. No quiere decir que esté sano.');
     if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes gastaste ' + plata(g.mes_actual) + '.' : '', vj.cantidad ? 'Hiciste ' + vj.cantidad + ' viajes, ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
-    for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y registralo con voz o foto.');
+    for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y anotalo.');
     if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
     return { titular: c.texto, parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: [], origen: 'ejemplo' };
   }
+
+  // Cuadro del agente en Inicio: un solo comentario, el último, que saluda y cuenta una novedad útil; al otro día puede decir otra cosa.
+  // Hoy sólo existen estos ejemplos inventados para el modo demostración: el agente real (un modelo que mira todo el historial en un
+  // servidor y propone hipótesis de trabajo) todavía no está hecho. Siempre hipótesis, nunca diagnósticos ni plazos.
+  const AGENTE_EJ = [
+    '¡Hola! Estuve mirando los viajes: estos dos meses el auto gastó más nafta por kilómetro que antes. Sospecho de la presión de las cubiertas. Es una hipótesis: fijate cuando cargues nafta.',
+    '¡Buenas! La batería tarda más que antes en recuperarse después de arrancar. Puede no ser nada, pero pedí que la midan cuando hagas el service.',
+    '¡Hola! Miré todo y no encontré nada nuevo desde ayer. El service sigue pendiente: cuando lo hagas, anotalo.',
+    '¡Hola de nuevo! El motor tarda un poco más en calentar que el mes pasado. Con frío es esperable: lo sigo mirando y te aviso si cambia.'];
+  function agenteEjemplo(dia) { return { texto: AGENTE_EJ[Math.abs(Math.floor(dia || 0)) % AGENTE_EJ.length], pie: 'Ejemplo inventado: el agente todavía no está conectado.' }; }
 
   // ---- 4. Instrucciones para Claude
   const LIMITES = [
@@ -1711,7 +1746,7 @@ const IA = (() => {
     return { ok: !motivos.length, motivos };
   }
 
-  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, enCorto, ejemplo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
+  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, enCorto, ejemplo, agenteEjemplo, AGENTE_EJ, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
 })();
 
 
@@ -1726,7 +1761,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '18/12 01:09';
+const APP_VERSION = '18/12 01:46';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -2806,12 +2841,16 @@ function saveBridge() {
   paintBridge(); bridgeTick();
 }
 
+// La app funciona como una aplicación tradicional: sin IA, sin micrófono y sin lectura de fotos en la interfaz (decisión del 18/12).
+// El código de IA, dictado y servidor queda en el repo para más adelante; vuelve a la interfaz sólo si en el navegador se guarda conIA = 1 (lo usan las pruebas).
+const CON_IA = (() => { try { return localStorage.getItem('conIA') === '1'; } catch (e) { return false; } })(), iaOn = () => CON_IA && IA.lista(AI.cfg);
 // ---------- Inicio, Registro y Ajustes (se inserta dentro de app.js; lógica en reg.js e ia.js) ----------
 const ICON = {
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5M12 17.3v.2"/>', q: '<path d="M9 9.5a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8M12 17.3v.2"/>',
   motor: '<path d="M7 9h7l2 2h2v2h2v4h-2v1h-4l-2 2H8l-2-2H4v-5h2z"/><path d="M9 9V6h4v3M8 6h6"/>',
   salud: '<path d="M3 12h4l2-5 4 10 2-5h6"/>', bat: '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M7 8V5.5h3V8M14 8V5.5h3V8M6.5 13.5h3M15 13.5h3M16.5 12v3"/>',
   llave: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17v3h3l5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3 2.5-2.5z"/>', plata: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.6.8-2.6 2 0 2.8 5.3 1.2 5.3 4 0 1.200-1.2 2-2.700 2-1.200 0-2.200-.5-2.700-1.400M12 6.300v1.800M12 16.100v1.800"/>',
+  robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.500 13v1.500M14.500 13v1.500M9.500 16.500h5M2.500 13v3M21.500 13v3"/><circle cx="12" cy="3.500" r="1"/>',
   ruta: '<path d="M8 20 10 4M16 20 14 4M12 6v2M12 11v2M12 16v2"/>', mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
   cam: '<path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/>', mas: '<path d="M12 5v14M5 12h14"/>', nafta: '<path d="M5 20V5.500A1.500 1.500 0 0 1 6.500 4h6A1.500 1.500 0 0 1 14 5.500V20M3.500 20h12M7.500 7.500h4v3.500h-4z"/><path d="M14 12h1.500a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9.500L17.500 7"/>', gota: '<path d="M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z"/>', escudo: '<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.600 7 9 4.100-1.400 7-4.700 7-9V6z"/><path d="m9 12 2.200 2.200L15.200 10"/>', lavado: '<path d="M4 15.500 5.500 11h13l1.500 4.500V19H4zM7 19v1.500M17 19v1.500M7.500 15.500h.2M16.300 15.500h.2"/><path d="M8 4v2.500M12 3v3.500M16 4v2.500"/>', papel: '<rect x="5" y="4.500" width="14" height="16" rx="2"/><path d="M9 3.500h6v3H9zM8.800 13l2.200 2.200 4.200-4.400"/>', tablero: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5M4 16h16"/>'
 };
@@ -2918,7 +2957,7 @@ const firma = (c) => JSON.stringify([IA.semaforo(c), c.salud.numeros.map((n) => 
 const AI = { cfg: Object.assign({ modo: 'no', url: '', codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
 async function genResumen(manual) {
   const car = curCar(); if (!car || AI.busy) return;
-  if (!IA.lista(AI.cfg)) { if (manual) openCfg(); return; }
+  if (!iaOn()) { if (manual) openCfg(); return; }
   if (!navigator.onLine) { AI.err = 'Sin señal: muestro el texto fijo.'; UI.sig = ''; paintHome(true); return; }
   if (!manual && Date.now() - AI.last < 600000) return;
   const ctx = armarContexto(), f = firma(ctx);
@@ -2938,26 +2977,31 @@ function opinar(o) { const l = LS.get('opiniones', []); l.push(Object.assign({ t
 const bars = (vals, hi) => { const m = Math.max(1, ...vals), w = 100 / vals.length; return '<svg class="bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">' + vals.map((v, i) => '<rect x="' + (i * w + 1).toFixed(1) + '" y="' + (30 - Math.max(1, (v / m) * 28)).toFixed(1) + '" width="' + (w - 2).toFixed(1) + '" height="' + Math.max(1, (v / m) * 28).toFixed(1) + '" fill="' + (i === hi ? 'var(--acc)' : 'var(--line)') + '"/>').join('') + '</svg>'; };
 function paintHome(force) {
   const car = curCar(), ctx = armarContexto(), sm = IA.semaforo(ctx), f = firma(ctx);
-  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
-  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, IA.lista(AI.cfg), S.connected]);
+  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = CON_IA && !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
+  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, iaOn(), S.connected]);
   if (!force && sig === UI.sig) return; UI.sig = sig;
   // En modo demostración sin IA se muestra un texto de ejemplo con el aspecto del de la IA, armado con los datos inventados
   const ej = !useIA && car === 'demo', txt = useIA ? cache.res : ej ? IA.ejemplo(ctx) : IA.fijo(ctx), corto = IA.enCorto(ctx);
   $('#hmSem').dataset.e = sm.estado;
-  $('#hmLuz').innerHTML = ic(sm.estado === 'verde' ? 'ok' : sm.estado === 'gris' ? 'q' : 'warn');
+  $('#hmLuz').innerHTML = mascota(sm.estado); $('#hmNom').textContent = car === 'demo' ? 'Tu auto (de ejemplo)' : car ? ctx.auto.nombre : '';
   $('#hmTit').textContent = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' }[sm.estado];
   // Una sola frase: lo más importante. El resto está en "Ver más".
   const av = sm.rojo.concat(sm.amarillo);
-  $('#hmLead').textContent = !car ? 'Para empezar, decime cómo le decís a tu auto.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion;
+  const h = new Date().getHours(), saludo = h >= 5 && h < 12 ? '¡Buen día! ' : h >= 12 && h < 20 ? '¡Buenas tardes! ' : '¡Buenas noches! ';
+  $('#hmLead').textContent = saludo + (!car ? 'Para empezar, decime cómo le decís a tu auto.' : useIA && cache.res.titular ? cache.res.titular.replace(/\.?$/, '.') + (cache.res.que_hacer && cache.res.que_hacer[0] ? ' ' + cache.res.que_hacer[0] : '') : corto.texto + ' ' + corto.accion);
   const big = !!LS.get('letraGrande', false);
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
+  // Cuadro del agente: lo único de IA que queda a la vista. Sin servidor todavía, sólo se muestra el ejemplo del modo demostración.
+  const ag = car === 'demo' ? IA.agenteEjemplo(Date.now() / 864e5) : null;
+  $('#hmAg').hidden = !ag;
+  if (ag) $('#hmAgB').innerHTML = '<p>' + ic('robot') + esc(ag.texto.replace(/^¡[^!]*! /, '')) + '</p><p class="pie">' + esc(ag.pie) + '</p>';
   const voto = cache && useIA ? cache.voto : 0;
-  $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) !== 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+  $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) < 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     txt.parrafos.map((p) => '<p>' + esc(p).replace(/^([^:.]{3,14}):/, '<b>$1</b>') + '</p>').join('') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
-    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
-    (AI.busy || !IA.lista(AI.cfg) ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej && CON_IA ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
+    (AI.busy || !iaOn() ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
     (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
   // Tarjetas
@@ -3000,7 +3044,7 @@ function quick(ev) {
 }
 // Al abrir "Ver más" el detalle sube al borde de arriba: se lee sin tener que deslizar
 $('#hmMore').addEventListener('toggle', () => { if ($('#hmMore').open) $('#hmMore').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
-$('#hmSem').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; }); // tocar el semáforo abre el detalle
+$('#hmLuz').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; $('#hmLuz').classList.remove('salto'); void $('#hmLuz').offsetWidth; $('#hmLuz').classList.add('salto'); }); // tocar el robot agranda o achica el globo
 $('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick); $('#hmFoot').addEventListener('click', quick); $('#hmFoot2').addEventListener('click', quick);
 
 // ---- Registro
@@ -3036,16 +3080,32 @@ async function achicar(file, max, q) {
   cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
   return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('No pude preparar la foto.'))), 'image/jpeg', q));
 }
+// El auto como personaje: los faros son los ojos y la parrilla es la boca. La cara cambia con el estado; el color de fondo también.
+// Dibujo propio. Va con aria-hidden: lo que dice el estado está siempre en el texto.
+function mascota(e) {
+  const boca = { verde: '<path d="M39 61q9 9 18 0" />', amarillo: '<path d="M40 64q4-4 8 0t8 0"/>', rojo: '<path d="M40 66q8-8 16 0"/>', gris: '<circle cx="48" cy="63" r="2.600"/>' }[e] || '';
+  const cejas = e === 'rojo' ? '<path d="M23 49l10-3M73 49l-10-3"/>' : e === 'amarillo' ? '<path d="M24 46l10-2M62 45l10 3"/>' : '';
+  const extra = e === 'verde' ? '<circle cx="21" cy="64" r="3.200" fill="#f39a8b" stroke="none"/><circle cx="75" cy="64" r="3.200" fill="#f39a8b" stroke="none"/>' : e === 'rojo' ? '<path d="M79 30q4 6 0 9-4-3 0-9z" fill="#8fd0ff"/>' : e === 'gris' ? '<path d="M70 13q5-5 9-1 2 4-4 7v3M75 27v.500" fill="none"/>' : '';
+  const mira = e === 'gris' ? -1.5 : e === 'rojo' ? 1.5 : 0;
+  return '<svg class="pet" viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="#1b2126" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round">' +
+    '<g class="petC"><rect x="20" y="70" width="13" height="10" rx="4" fill="#1b2126"/><rect x="63" y="70" width="13" height="10" rx="4" fill="#1b2126"/>' +
+    '<path d="M27 45q2-20 21-20t21 20z" fill="#fff7ea"/><path d="M33 44q2-13 15-13t15 13z" fill="#9fd4f2"/>' +
+    '<rect x="13" y="43" width="70" height="31" rx="13" fill="#fff7ea"/>' +
+    '<path d="M13 52l-5-3v-5l5 1M83 52l5-3v-5l-5 1" fill="#fff7ea"/>' +
+    '<g class="petO"><circle cx="30" cy="56" r="7" fill="#fff"/><circle cx="66" cy="56" r="7" fill="#fff"/><circle cx="30" cy="' + (56 + mira) + '" r="3" fill="#1b2126" stroke="none"/><circle cx="66" cy="' + (56 + mira) + '" r="3" fill="#1b2126" stroke="none"/></g>' +
+    cejas + boca + extra + '</g></svg>';
+}
 const aB64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); });
 
 // Formulario de una entrada. Sirve para cargar a mano, para editar y para confirmar lo que entendió la IA.
 const RC = { cola: [], i: 0, edit: null, foto: null, origen: 'manual' };
-$('#recTipo').innerHTML = ['mant', 'tramite', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
+$('#recTipo').innerHTML = ['mant', 'tramite', 'siniestro', 'gasto', 'dato'].map((gr) => '<optgroup label="' + { mant: 'Mantenimiento', tramite: 'Trámites e impuestos', siniestro: 'Siniestros', gasto: 'Gastos de uso', dato: 'Datos' }[gr] + '">' + REG.KEYS.filter((k) => REG.TIPOS[k].grupo === gr).map((k) => '<option value="' + k + '">' + REG.TIPOS[k].n + '</option>').join('') + '</optgroup>').join('');
 function recTipoChange() {
   const t = $('#recTipo').value, iv = REG.intervalo(t, regCfg()), ia = RC.origen !== 'manual' && !RC.edit;
   if (!ia) $('#recTit').textContent = (RC.edit ? 'Corregir: ' : 'Registrar: ') + REG.TIPOS[t].n.toLowerCase().replace(/^vtv/, 'VTV');
   $('#recLitL').hidden = t !== 'combustible'; $('#recCostoL').hidden = t === 'odometro'; $('#recKmOpc').hidden = t === 'odometro';
-  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje';
+  $('#recProx').hidden = t === 'odometro' || t === 'combustible' || t === 'multa' || t === 'peaje' || t === 'siniestro';
+  $('#recNotaT').textContent = t === 'siniestro' ? 'Qué pasó' : 'Algo más que quieras anotar'; if (t === 'siniestro' && !RC.edit) $('#recMas').open = true;
   $('#recRstL').hidden = !!RC.edit || !REG.REINICIA.has(t); $('#recRst').checked = REG.REINICIA.has(t); if (!$('#recRstL').hidden) $('#recMas').open = true;
   $('#recPNote').textContent = $('#recProx').hidden ? '' : iv.km || iv.dias ? 'Si lo dejás vacío, la app te avisa ' + [iv.km ? 'a los ' + REG.miles(iv.km) + ' km' : '', iv.dias ? (iv.dias % 365 === 0 ? 'en ' + iv.dias / 365 + (iv.dias === 365 ? ' año' : ' años') : 'a los ' + iv.dias + ' días') : ''].filter(Boolean).join(' o ') + '. Es un valor típico: se cambia en Registro, Más opciones.' : 'Si querés que te avise, poné cuándo toca la próxima.';
 }
@@ -3077,11 +3137,11 @@ async function showRec() {
   const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
   $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
 }
-const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SRx = CON_IA ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 let fotoPista = 'ticket', fotoDestino = '';
 // Llenar el formulario hablando o con una foto. Lo que no se dijo o no se ve queda vacío; nada se guarda sin tocar Guardar.
 let recF = null, recFtxt = '';
-const iaLista = () => IA.lista(AI.cfg) && navigator.onLine;
+const iaLista = () => iaOn() && navigator.onLine;
 function recIAinit() {
   if (recF) { try { recF.abort(); } catch (e) {} recF = null; }
   $('#recMic').hidden = !SRx; $('#recCam').hidden = !iaLista(); $('#recIAr').hidden = $('#recMic').hidden && $('#recCam').hidden;
@@ -3195,7 +3255,7 @@ $('#vozGo').onclick = async () => {
 };
 // Foto de un ticket o del tablero
 const vozAviso = (m) => { if (!$('#dVoz').open) openVoz(); $('#vozIA').hidden = false; vozPaso(false); $('#vozMano').open = true; $('#vozMsg').textContent = m; };
-function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
+function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!iaOn()) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
 $('#fotoIn').onchange = async (ev) => {
   const f = ev.target.files && ev.target.files[0]; if (!f) return;
   const enForm = fotoDestino === 'form' && $('#dRec').open; fotoDestino = '';
@@ -3247,20 +3307,20 @@ function paintCfg() {
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
   $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
 }
-function openCfg() { $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+function openCfg() { $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
 $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
 function saveIa() {
   AI.cfg.modo = ($$('[name=iaModo]').find((r) => r.checked) || {}).value || 'no';
   AI.cfg.url = $('#iaUrl').value.trim(); if ($('#iaCod').value.trim()) AI.cfg.codigo = $('#iaCod').value.trim(); if ($('#iaClave').value.trim()) AI.cfg.clave = $('#iaClave').value.trim();
   AI.cfg.auto = $('#iaAuto').checked; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
-  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : IA.lista(AI.cfg) ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
+  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : iaOn() ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
 }
 $('#iaSave').onclick = saveIa;
 $('#iaForget').onclick = () => { AI.cfg.codigo = ''; AI.cfg.clave = ''; AI.cfg.modo = 'no'; LS.set('ia', AI.cfg); UI.sig = ''; paintCfg(); $('#iaMsg').textContent = 'Listo: no queda ninguna clave ni código en este dispositivo.'; };
 $('#iaVer').onclick = () => { const p = $('#iaPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(IA.limpiar(armarContexto()), null, 1); };
 $('#iaTest').onclick = async () => {
-  saveIa(); if (!IA.lista(AI.cfg)) return;
+  saveIa(); if (!iaOn()) return;
   $('#iaMsg').textContent = 'Probando…';
   try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto('ayer lavé el auto, 8 mil pesos', hoyIso(), REG.TIPOS)); $('#iaMsg').textContent = out && out.entradas && out.entradas[0] && out.entradas[0].tipo === 'lavado' ? 'Funciona: la IA entendió la frase de prueba.' : 'La IA contestó, pero no como esperaba: ' + JSON.stringify(out).slice(0, 200); }
   catch (e) { $('#iaMsg').textContent = e.message; }
