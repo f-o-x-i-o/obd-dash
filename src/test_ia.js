@@ -29,6 +29,9 @@ eq(/no quiere decir que el auto esté sano/.test(IA.fijo(ctxOk).parrafos.join(' 
 eq(IA.revisar(IA.fijo(ctxOk)).ok, true, 'el texto fijo pasa su propia revisión');
 const ctxR = Object.assign({}, ctxOk, { motor: { leido: '2026-12-17', testigo: true, guardados: [{ codigo: 'P0011', texto: 'x' }], pendientes: [] } });
 eq([IA.semaforo(ctxR).estado, IA.fijo(ctxR).que_hacer.length > 0], ['rojo', true], 'testigo y códigos: rojo, con qué hacer');
+eq([/mecánico/.test(IA.enCorto(ctxR).accion), /nada vencido/.test(IA.enCorto(ctxOk).texto), /sano/.test(IA.enCorto(ctxOk).texto + IA.enCorto(ctxOk).accion)], [true, true, false], 'frase de Inicio: dice qué hacer y no promete que el auto esté sano');
+const ctxV = Object.assign({}, ctxOk, { vencimientos: [{ tipo: 'vtv', nombre: 'VTV', estado: 'vencido', texto: 'venció hace 15 días' }] });
+eq([IA.enCorto(ctxV).texto, /hablando o con una foto/.test(IA.enCorto(ctxV).accion), IA.ejemplo(ctxV).que_hacer.length > 0], ['VTV: venció hace 15 días.', true, true], 'vencido: la frase lo nombra y manda a registrarlo');
 const ctxA = Object.assign({}, ctxOk, { salud: { viajes: 30, numeros: [{ nombre: 'Mezcla', estado: 'cambió' }] }, vencimientos: [{ tipo: 'lavado', nombre: 'Lavado', estado: 'vencido', texto: 'venció hace 3 días' }] });
 eq([IA.semaforo(ctxA).estado, IA.fijo(ctxA).que_hacer.includes('Toca lavar el auto.')], ['amarillo', true], 'salud cambió y lavado vencido: amarillo');
 eq(IA.revisar(IA.fijo(ctxA)).ok && IA.revisar(IA.fijo(ctxR)).ok && IA.revisar(IA.fijo(ctx0)).ok, true, 'todos los textos fijos pasan la revisión');

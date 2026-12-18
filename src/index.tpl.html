@@ -12,14 +12,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0f1316;--panel:#171d22;--panel2:#1d252c;--line:#2a333c;--ink:#eaf0f4;--mute:#8e9aa6;--acc:#f47413;--ok:#4cc38a;--warn:#f0b43c;--err:#ff5d5d;--num:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}
+:root{color-scheme:dark;--bg:#0f1316;--panel:#171d22;--panel2:#1d252c;--line:#2a333c;--ink:#eaf0f4;--mute:#aab5bf;--edge:#7a8794;--acc:#f47413;--ok:#4cc38a;--warn:#f0b43c;--err:#ff5d5d;--num:'Barlow Semi Condensed','Arial Narrow',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{overscroll-behavior-y:contain}
 dialog{overscroll-behavior:contain}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+button{min-height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:var(--panel2);cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.25)}
 button:focus-visible,input:focus-visible,select:focus-visible,.tile:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.pri{background:var(--acc);border-color:var(--acc);color:#1a0b05;font-weight:600}
 button.ghost{background:transparent}
@@ -75,68 +76,99 @@ button.ghost{background:transparent}
 <div id="claudeBusy" hidden>Claude está usando el adaptador…</div>
 
 <style>
-.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
-.tabs button{flex:1;border:0;border-radius:0;background:none;min-height:48px;padding:0 6px;color:var(--mute);font:600 17px var(--num);border-bottom:3px solid transparent}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tabs{display:flex;gap:0;border-top:1px solid var(--line);background:var(--panel);position:fixed;left:0;right:0;bottom:0;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;display:grid;justify-items:center;align-content:center;gap:2px;border:0;border-radius:0;background:none;min-height:66px;padding:6px 4px;color:var(--mute);font:600 16px var(--num);border-top:3px solid transparent}
+.tabs button .ic{width:26px;height:26px}
+.tabs button[aria-selected=true]{color:var(--ink);border-top-color:var(--acc)}.tabs button[aria-selected=true] .ic{color:var(--acc)}
 body:not([data-view=capo]) #bAll{display:none}
-.view{padding-bottom:40px}
+.view{padding-bottom:110px}
 .ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sem{display:grid;justify-items:center;text-align:center;gap:14px;margin:0;padding:clamp(36px,9vh,80px) 8px 28px}
-.sem .luz{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:#0f1316}
+.sem .luz{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--edge);color:#0f1316}
 .sem .luz .ic{width:60px;height:60px;stroke-width:2.2}
 .sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
-.sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--mute);font-size:17px;max-width:30ch}
-#vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,260px);border-radius:28px}
-#hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:48px;display:flex;align-items:center;justify-content:center;color:var(--mute);cursor:pointer;list-style:none}#hmMore summary::-webkit-details-marker{display:none}
+.sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--ink);font-size:19px;line-height:1.4;max-width:26ch}
+#vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
+#hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
 #hmMore[open] summary{color:var(--ink)}
-.sw{display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:10px;color:var(--ink);font-size:16px;cursor:pointer}
+.sw{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:2px;color:var(--ink);font-size:16px;cursor:pointer}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .15s}
 .sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
 .sw input:checked+i{background:var(--acc)}.sw input:checked+i::after{left:23px}.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
-.hmFoot{text-align:center;color:var(--mute);font-size:14px;margin:18px 0 0}.hmFoot button{min-height:36px;border:0;background:none;color:var(--mute);padding:0 6px;text-decoration:underline}
-body[data-view=home] .conn>:not(#bConn):not(#bDisc):not(#bInstall){display:none}
-body[data-view=home] #st:not([data-k=err]){display:none}
-body[data-view=home] .top h1 span:not(.b){display:none}
+.hmFoot{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;color:var(--mute);font-size:16px;margin:10px 0 0}.hmFoot button{min-height:48px;border:0;background:none;color:var(--mute);padding:0 12px;text-decoration:underline;text-underline-offset:4px}.hmFoot button[aria-pressed=true]{color:var(--ink)}.hmFoot span{align-self:center;padding:0 12px}
+body:not([data-view=capo]) .conn>:not(#bInstall){display:none}
+body:not([data-view=capo]) #st:not([data-k=err]){display:none}
+body:not([data-view=capo]) .top h1 span:not(.b){display:none}
 .txt{margin:14px 0;font-size:17px;line-height:1.55}
 .txt h3{margin:0 0 6px;font:600 20px/1.2 var(--num)}
 .txt p{margin:0 0 10px}.txt ul{margin:0 0 10px;padding-left:20px}.txt li{margin:4px 0}
 .txt .hip{border-left:3px solid var(--warn);padding:6px 12px;background:var(--panel);border-radius:0 10px 10px 0;font-size:15px;margin:0 0 10px}
-.txt .src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:13px}
-.txt .src button{min-height:36px;padding:0 12px;font-size:14px}.txt .src button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.txt .src{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mute);font-size:15px}
+.txt .src button{min-height:48px;padding:0 14px;font-size:16px}.txt .src button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px;margin:14px 0}
 .card{text-align:start;display:grid;gap:4px;align-content:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:122px;height:auto}
-.card .hd{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
-.card b{font:600 22px/1.15 var(--num);overflow-wrap:anywhere}.card small{color:var(--mute);font-size:13px;line-height:1.3}
+.card .hd{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:16px}
+.card b{font:600 22px/1.15 var(--num);overflow-wrap:anywhere}.card small{color:var(--mute);font-size:15px;line-height:1.3}
+div.card{border-style:dashed;border-color:var(--line)}button.card{border-color:var(--edge)}
 .card[data-s=ok] .ic{color:var(--ok)}.card[data-s=warn] .ic{color:var(--warn)}.card[data-s=err] .ic{color:var(--err)}
 .card svg.bars{width:100%;height:30px;margin-top:2px}
 .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
-.quick button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:56px;font-weight:600}
+.quick button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:60px;font-weight:600;font-size:18px}
+#vReg .quick{display:flex}#vReg .quick button{flex:1;border-radius:30px}
 .due{list-style:none;padding:0;margin:0}.due li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.due li>div{flex:1 1 200px}.due .dot{width:12px;height:12px;border-radius:50%;background:var(--ok);flex:none}
-.due li[data-e=pronto] .dot{background:var(--warn)}.due li[data-e=vencido] .dot{background:var(--err)}.due li[data-e="sin registro"] .dot{background:var(--line)}
-.due button{min-height:38px;padding:0 12px;font-size:14px}
-.rub{display:grid;grid-template-columns:minmax(90px,auto) 1fr auto;gap:6px 10px;align-items:center;font-size:15px;margin:8px 0}
+.due li{font-size:17px}.due li>div{flex:1 1 190px}.due .est{display:inline-block;font-weight:600;color:var(--ok)}
+.due li[data-e=pronto] .est{color:var(--warn)}.due li[data-e=vencido] .est{color:#ff8080}.due li[data-e="sin registro"] .est{color:var(--mute)}
+.due button{min-height:48px;padding:0 14px;font-size:16px}
+.rub{display:grid;grid-template-columns:minmax(90px,42%) 1fr auto;gap:6px 10px;align-items:center;font-size:16px;margin:10px 0}
 .rub i{display:block;height:10px;border-radius:5px;background:var(--acc);min-width:2px}
 .chart{width:100%;height:150px;display:block}
-.view h3{font:600 20px/1.2 var(--num);margin:22px 0 8px}
-.tot{display:flex;flex-wrap:wrap;gap:6px 26px;margin:6px 0}.tot div b{display:block;font:700 28px/1.1 var(--num)}.tot div span{color:var(--mute);font-size:14px}
-.form textarea{min-height:96px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:16px;color:var(--ink);resize:vertical}
-.form input[type=date],.form input[type=url]{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
+.view h3{font:600 22px/1.2 var(--num);margin:30px 0 8px}
+.tot{display:flex;flex-wrap:wrap;gap:6px 26px;margin:6px 0}.tot div b{display:block;font:700 28px/1.1 var(--num)}.tot div span{color:var(--mute);font-size:16px}
+.form textarea{min-height:96px;padding:10px 12px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);font:inherit;font-size:16px;color:var(--ink);resize:vertical}
+.form input[type=date],.form input[type=url]{min-height:52px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);font-size:18px;color:var(--ink)}
 .form .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.dud{background:#40300c;color:#ffecc0;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}
+.dud{background:#40300c;color:#ffecc0;border-radius:10px;padding:10px 12px;font-size:16px;margin:0 0 10px}
 .dud ul{margin:4px 0 0;padding-left:18px}
 #recFoto img{max-width:100%;max-height:220px;border-radius:10px;display:block}
-.ivs{display:grid;grid-template-columns:1fr 84px 84px auto;gap:6px 8px;align-items:center;font-size:14px}
-.ivs input[type=number]{min-height:40px;width:100%;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-.ivs input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
-.form .rad{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:16px}.form .rad input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc)}
-#micBtn[aria-pressed=true]{border-color:var(--err);color:var(--err)}
+.ivs{display:grid;grid-template-columns:minmax(0,1fr) 76px 76px 28px;gap:8px;align-items:center;font-size:15px;overflow-wrap:anywhere}
+.ivs input[type=number]{min-height:48px;width:100%;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ivs input[type=checkbox]{width:26px;height:26px;accent-color:var(--acc)}
+.form .rad{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:16px}.form .rad input{flex:none;width:24px;height:24px;margin-top:0;accent-color:var(--acc)}
+#micBtn[aria-pressed=true]{border-color:var(--err);color:#ff8080}
+#toast:not(:popover-open){display:none}
+#toast{position:fixed;inset:auto 12px calc(78px + env(safe-area-inset-bottom)) 12px;width:auto;margin:0;border:0;display:flex;gap:12px;align-items:center;justify-content:space-between;background:#e9eef2;color:#10161a;border-radius:14px;padding:10px 10px 10px 16px;font-size:17px;font-weight:500;box-shadow:0 2px 6px #0006,0 10px 30px #0008}
+#toast button{flex:none;background:transparent;border-color:#10161a;color:#10161a;font-weight:600}
+.ask{margin:6px 0 10px;font:600 22px/1.2 var(--num)}
+.tipos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 8px}
+.tipos button{display:flex;gap:10px;align-items:center;min-height:68px;padding:8px 12px;text-align:start;font-size:18px;font-weight:600;line-height:1.15}
+.tipos button .ic{width:30px;height:30px;color:var(--acc)}
+#vozIA{margin-bottom:14px}
+.dos{display:grid;gap:14px}
+.dos button{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center;text-align:start;min-height:104px;padding:14px 18px;border-radius:18px}
+.dos button .ic{grid-row:span 2;width:48px;height:48px;stroke-width:1.6}
+.dos button span{font:700 26px/1.1 var(--num);align-self:end}.dos button small{font-size:16px;font-weight:400;align-self:start;opacity:.85}
+#vozMano summary{min-height:52px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:17px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;list-style:none}#vozMano summary::-webkit-details-marker{display:none}
+#vozMano[open] summary{justify-content:flex-start;color:var(--ink);text-decoration:none;font:600 22px/1.2 var(--num);pointer-events:none}
+.row.big button{flex:1 1 130px;min-height:60px;font-size:18px}
+#vozMsg{margin:0;font-size:17px;color:#ffecc0}#vozMsg:empty{display:none}
+#recErr{margin:0;color:#ff8080;font-size:17px;font-weight:600}#recErr:empty{display:none}
+.form .bad{border-color:#ff8080!important;outline:2px solid #ff8080}
+#recCostoV:empty{display:none}
+details#recMas,details.rgMas{border-top:1px solid var(--line)}
+details#recMas summary,details.rgMas summary{min-height:52px;display:flex;align-items:center;gap:8px;color:var(--mute);font-size:17px;cursor:pointer}
+details#recMas .form{padding-bottom:8px}
+details.rgMas{margin-top:26px}details.rgMas select{min-height:48px;border-radius:10px;border:1px solid var(--edge);background:var(--panel);padding:0 10px;font-size:16px}
+#dRec .acts{position:sticky;bottom:0;background:var(--panel);padding:12px 0 16px;margin-bottom:-20px;border-top:1px solid var(--line)}
+#dRec .acts .pri{flex:1 1 150px;min-height:56px;font-size:19px}
+dialog .dh button[data-close]{flex:none}
+body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.full):not(#dCar):not(#dHealth):not(#dCodes):not(#dLogs):not(#dBridge){zoom:1.18}
 </style>
 <nav class="tabs" role="tablist" aria-label="Secciones">
-  <button role="tab" data-view="home" aria-selected="true">Inicio</button>
-  <button role="tab" data-view="reg" aria-selected="false">Registro</button>
-  <button role="tab" data-view="capo" aria-selected="false">Bajo el capó</button>
+  <button role="tab" data-view="home" aria-selected="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.500V20h-5.500v-5.500h-5V20H4z"/></svg>Inicio</button>
+  <button role="tab" data-view="reg" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.500h12V21l-3-1.800-3 1.800-3-1.800L6 21z"/><path d="M9 8h6M9 12h6"/></svg>Registro</button>
+  <button role="tab" data-view="capo" aria-selected="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6.500a4 4 0 0 0-5.300 5.300L4 17v3h3l5.200-5.200a4 4 0 0 0 5.300-5.300L15 12l-3-3 2.500-2.500z"/></svg>Bajo el capó</button>
 </nav>
+<div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastUndo" hidden>Deshacer</button></div>
 
 <section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
   <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><h2 id="hmTit">Cargando…</h2><p id="hmLead"></p></div>
@@ -145,6 +177,7 @@ body[data-view=home] .top h1 span:not(.b){display:none}
     <div class="txt" id="hmTxt"></div>
     <div class="cards" id="hmCards"></div>
     <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano.</p>
+    <p class="hmFoot" id="hmFoot2"><button data-q="cfg">Ajustes</button></p>
   </details>
   <p class="hmFoot" id="hmFoot"></p>
 </div></section>
@@ -153,16 +186,18 @@ body[data-view=home] .top h1 span:not(.b){display:none}
   <p class="note" id="rgCar" style="margin-top:16px"></p>
   <div class="quick" id="rgQuick"></div>
   <p class="note" id="rgMsg" role="status"></p>
-  <h3>Vencimientos y avisos</h3>
+  <h3>Lo que vence</h3>
   <ul class="due" id="rgDue"></ul>
-  <div class="row" style="margin-top:10px"><button class="ghost" id="rgIv">Cada cuánto avisar</button></div>
   <h3>Gastos</h3>
   <div class="tot" id="rgTot"></div>
   <div id="rgChart"></div>
   <div id="rgRub"></div>
-  <h3>Historial</h3>
-  <div class="tools"><label>Mostrar <select id="rgFil" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Trámites e impuestos</option><option value="gasto">Gastos de uso</option><option value="dato">Lecturas del odómetro</option></select></label><button class="ghost" id="rgCsv">Exportar CSV</button></div>
+  <h3>Todo lo anotado</h3>
   <div id="rgList"></div>
+  <details class="rgMas"><summary>Más opciones</summary>
+    <div class="tools"><label>Mostrar sólo <select id="rgFil"><option value="">Todo</option><option value="mant">Mantenimiento</option><option value="tramite">Papeles e impuestos</option><option value="gasto">Gastos de todos los días</option><option value="dato">Kilómetros del tablero</option></select></label></div>
+    <div class="row"><button class="ghost" id="rgIv">Cada cuánto me avisa</button><button class="ghost" id="rgCsv">Descargar todo (planilla CSV)</button></div>
+  </details>
 </div></section>
 
 <div class="view" id="vCapo" hidden>
@@ -259,13 +294,13 @@ dialog.full[open]{display:grid;grid-template-rows:auto minmax(150px,1fr) auto au
 .codes b{font:600 20px var(--num);color:var(--acc)}.codes a{color:var(--mute);font-size:13px;margin-left:6px}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}
 .form{display:grid;gap:12px}
-.form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-.form input[type=text],.form input[type=password],.form input[type=number],.form select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;color:var(--ink)}
+.form label{display:grid;gap:6px;font-size:16px;color:var(--ink)}.form label small{color:var(--mute);font-size:15px}
+.form input[type=text],.form input[type=password],.form input[type=number],.form select{min-height:52px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);font-size:18px;color:var(--ink)}
 .form .chk{display:flex;gap:10px;align-items:center;color:var(--ink)}
-.form .chk input{width:20px;height:20px;accent-color:var(--acc)}
+.form .chk input{flex:none;width:24px;height:24px;accent-color:var(--acc)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;white-space:pre-wrap;max-height:200px;overflow:auto}
-.note{font-size:14px;color:var(--mute)}
+.note{font-size:16px;color:var(--mute)}
 .note a{color:var(--ink)}
 .hl{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:10px 0}
 .hl .hc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
@@ -273,7 +308,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 .hl .hc[data-s="normal"] .st{color:var(--ok)}.hl .hc[data-s="cambió"] .st{color:var(--warn)}.hl .hc[data-s="fuera de rango"] .st{color:var(--err)}.hl .hc[data-s="aprendiendo"] .st,.hl .hc[data-s="sin datos"] .st{color:var(--mute)}
 .hl svg{width:100%;height:60px}
 #hlDemo{align-items:center}#hlDemo button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
-.sess{list-style:none;padding:0;margin:0}.sess li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.sess li div{flex:1 1 220px;font-size:15px}
+.sess{list-style:none;padding:0;margin:0}.sess li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.sess li div{flex:1 1 200px;font-size:17px}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6em}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}}
 </style>
 <dialog id="dDetail" class="full">
@@ -351,54 +386,70 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   </div>
 </dialog>
 
-<dialog id="dCars">
-  <div class="dh"><h2>¿Qué auto es?</h2><button data-close>Cerrar</button></div>
+<dialog id="dCars" aria-labelledby="csTit">
+  <div class="dh"><h2 id="csTit">Tu auto</h2><button data-close>Cerrar</button></div>
   <div class="db">
     <p class="note" id="csNote"></p>
     <div id="csList"></div>
     <div class="form" id="csNew">
-      <label>Auto nuevo (ej. Tiggo, el de mi señora)<input type="text" id="csName" autocomplete="off"></label>
-      <div class="row"><button class="pri" id="csAdd">Crear y usar</button></div>
+      <label><span id="csNameL">¿Cómo le decís a tu auto?</span><input type="text" id="csName" autocomplete="off" placeholder="Por ejemplo: el Gol, el auto de mamá"></label>
+      <p class="note" id="csErr" role="alert"></p>
+      <div class="row"><button class="pri" id="csAdd">Listo</button></div>
     </div>
   </div>
 </dialog>
 
-<dialog id="dRec">
-  <div class="dh"><h2 id="recTit">Nueva entrada</h2><button data-close>Cerrar</button></div>
+<dialog id="dRec" aria-labelledby="recTit">
+  <div class="dh"><h2 id="recTit">Registrar</h2><button data-close>Cerrar</button></div>
   <div class="db">
     <p class="note" id="recIntro"></p>
     <div class="dud" id="recDud" hidden></div>
     <div class="form">
-      <label>Qué fue<select id="recTipo"></select></label>
-      <div class="two"><label>Fecha<input type="date" id="recFecha"></label><label>Kilometraje del auto<input type="text" id="recKm" inputmode="numeric" autocomplete="off"></label></div>
-      <div class="two"><label>Costo en pesos<input type="text" id="recCosto" inputmode="decimal" autocomplete="off"></label><label id="recLitL">Litros<input type="text" id="recLitros" inputmode="decimal" autocomplete="off"></label></div>
-      <label>Dónde<input type="text" id="recLugar" autocomplete="off"></label>
-      <label>Detalle<input type="text" id="recNota" autocomplete="off"></label>
-      <div class="two" id="recProx"><label>Próxima vez a los (km)<input type="text" id="recPKm" inputmode="numeric" autocomplete="off"></label><label>Próxima vez el<input type="date" id="recPFecha"></label></div>
-      <p class="note" id="recPNote"></p>
-      <label class="chk" id="recRstL"><input type="checkbox" id="recRst"> Reiniciar la referencia de Salud del auto (lo normal del auto puede haber cambiado)</label>
+      <label id="recTipoL">Qué fue<select id="recTipo"></select></label>
+      <label>Cuándo<input type="date" id="recFecha"></label>
+      <label id="recCostoL">Cuánto pagaste<input type="text" id="recCosto" inputmode="decimal" autocomplete="off" placeholder="Por ejemplo: 58.000"><small id="recCostoV"></small></label>
+      <label id="recLitL"><span>Litros <small>(si te acordás)</small></span><input type="text" id="recLitros" inputmode="decimal" autocomplete="off"></label>
+      <label id="recKmL"><span>Kilómetros que marca el tablero <small id="recKmOpc">(si los sabés)</small></span><input type="text" id="recKm" inputmode="numeric" autocomplete="off"></label>
+      <details id="recMas"><summary>Más datos (no hace falta)</summary>
+        <div class="form">
+          <label>Dónde lo hiciste<input type="text" id="recLugar" autocomplete="off"></label>
+          <label>Algo más que quieras anotar<input type="text" id="recNota" autocomplete="off"></label>
+          <div class="two" id="recProx"><label>Avisarme a los (km)<input type="text" id="recPKm" inputmode="numeric" autocomplete="off"></label><label>Avisarme el día<input type="date" id="recPFecha"></label></div>
+          <p class="note" id="recPNote"></p>
+          <label class="chk" id="recRstL"><input type="checkbox" id="recRst"> Después de este arreglo el auto puede andar distinto: volver a aprender cómo anda (Salud del auto)</label>
+        </div>
+      </details>
       <div id="recFoto"></div>
-      <p class="note" id="recErr" role="alert"></p>
-      <div class="row"><button class="pri" id="recSave">Guardar</button><button class="ghost" id="recSkip" hidden>Descartar esta</button><button class="ghost" id="recDel" hidden>Borrar</button></div>
+      <p id="recErr" role="alert"></p>
+      <div class="row acts"><button class="pri" id="recSave">Guardar</button><button class="ghost" id="recSkip" hidden>Descartar esta</button><button class="ghost" id="recDel" hidden>Borrar</button></div>
     </div>
   </div>
 </dialog>
 
-<dialog id="dVoz">
-  <div class="dh"><h2>Registrar algo</h2><button data-close>Cerrar</button></div>
+<dialog id="dVoz" aria-labelledby="vozTit">
+  <div class="dh"><h2 id="vozTit">Registrar algo</h2><button data-close>Cerrar</button></div>
   <div class="db">
-    <p class="note">Decí o escribí lo que hiciste o pagaste. Por ejemplo: "hoy cambié el aceite en el lubricentro, 85 mil pesos, con 75.300 km" o "cargué 40 litros por 60 mil".</p>
-    <div class="form">
-      <textarea id="vozTxt" aria-label="Lo que hiciste o pagaste"></textarea>
-      <div class="row"><button id="micBtn" aria-pressed="false">Hablar</button><button class="pri" id="vozGo">Interpretar</button></div>
-      <div class="row"><button class="ghost" id="vozTicket">Foto de un ticket</button><button class="ghost" id="vozTab">Foto del tablero</button><button class="ghost" id="vozMan">Cargar a mano</button></div>
-      <p class="note" id="vozMsg" role="status"></p>
+    <div id="vozIA">
+      <div class="dos" id="vozDos">
+        <button class="pri" id="micBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span>Hablar</span><small>Contá qué hiciste o qué pagaste</small></button>
+        <button id="vozFoto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/></svg><span>Sacar una foto</span><small>De la factura o del tablero</small></button>
+      </div>
+      <div class="form" id="vozEsc" hidden>
+        <p class="ask" id="vozEscT">Te escucho…</p>
+        <p class="note">Por ejemplo: «pagué el seguro, 58 mil» o «cargué 40 litros de nafta por 60 mil».</p>
+        <textarea id="vozTxt" aria-label="Lo que hiciste o pagaste"></textarea>
+        <div class="row big"><button class="pri" id="vozGo">Listo</button><button id="vozOtra">Empezar de nuevo</button></div>
+      </div>
+      <p id="vozMsg" role="status"></p>
     </div>
+    <details id="vozMano"><summary id="vozAsk">Prefiero anotarlo yo</summary>
+      <div class="tipos" id="vozTipos"></div>
+    </details>
   </div>
 </dialog>
 
 <dialog id="dIv">
-  <div class="dh"><h2>Cada cuánto avisar</h2><button data-close>Cerrar</button></div>
+  <div class="dh"><h2>Cada cuánto me avisa</h2><button data-close>Cerrar</button></div>
   <div class="db">
     <p class="note">Los valores de arranque son típicos, no los de tu auto: mirá el manual o preguntale a tu mecánico y ajustalos. Si una entrada trae su propio vencimiento (por ejemplo, el ticket del lubricentro), manda ese. Los cambios valen para las entradas nuevas.</p>
     <div class="ivs" id="ivList"></div>

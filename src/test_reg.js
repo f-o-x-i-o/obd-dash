@@ -45,7 +45,7 @@ eq(by.lavado.estado, 'pronto', 'lavado a 2 días');
 eq(by.seguro.estado, 'pronto', 'seguro con vencimiento cargado a mano');
 eq([by.combustible, by.multa], [undefined, undefined], 'combustible y multa no generan avisos');
 eq(v[0].tipo, 'vtv', 'lo vencido va primero');
-eq(R.vencimientos(recs, {}, hoy, null).find((x) => x.tipo === 'aceite').texto.includes('no sé el km actual'), true, 'sin km actual lo dice');
+eq(R.vencimientos(recs, {}, hoy, null).find((x) => x.tipo === 'aceite').texto.includes('no sé cuántos km tiene ahora'), true, 'sin km actual lo dice');
 eq(R.vencimientos(recs, { lavado: { avisar: false } }, hoy, 79000).some((x) => x.tipo === 'lavado'), false, 'aviso de lavado apagado');
 eq(R.vencimientos([], {}, hoy, null).map((x) => x.tipo + ':' + x.estado), ['lavado:sin registro'], 'sin registros: sólo recuerda el lavado');
 eq(R.vencimientos(recs, {}, hoy, 81000).find((x) => x.tipo === 'aceite').estado, 'vencido', 'aceite pasado de km');

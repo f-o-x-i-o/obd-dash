@@ -19,9 +19,9 @@ const REG = (() => {
     multa: { n: 'Multa', grupo: 'tramite' },
     combustible: { n: 'Combustible', grupo: 'gasto' },
     peaje: { n: 'Peaje o estacionamiento', grupo: 'gasto' },
-    accesorios: { n: 'Accesorios y repuestos menores', grupo: 'gasto' },
-    odometro: { n: 'Lectura del odómetro', grupo: 'dato' },
-    otro: { n: 'Otro', grupo: 'gasto' }
+    accesorios: { n: 'Repuestos y accesorios', grupo: 'gasto' },
+    odometro: { n: 'Kilómetros del tablero', grupo: 'dato' },
+    otro: { n: 'Otra cosa', grupo: 'gasto' }
   };
   const KEYS = Object.keys(TIPOS);
   // Tipos que reinician la referencia de Salud del auto (lo normal del auto puede haber cambiado)
@@ -35,9 +35,10 @@ const REG = (() => {
   const num = (v) => {
     if (v == null || v === '') return null;
     if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    const mil = /^\s*\$?\s*\d+([.,]\d+)?\s*(mil|lucas)\b/i.test(String(v)); // "58 mil" es 58.000
     let s = String(v).replace(/[^\d.,-]/g, '');
     if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    const x = parseFloat(s); return Number.isFinite(x) ? x : null;
+    const x = parseFloat(s); return Number.isFinite(x) ? (mil ? Math.round(x * 1000) : x) : null;
   };
 
   // Intervalo vigente de un tipo: lo que eligió el usuario para ese auto, o el típico
@@ -54,15 +55,15 @@ const REG = (() => {
     if (!TIPOS[tipo]) { if (tipo) dudas.push('No reconozco el tipo "' + tipo + '": lo dejé como Otro.'); tipo = 'otro'; }
     let fecha = r.fecha;
     if (!isIso(fecha)) { if (fecha) dudas.push('No entendí la fecha: puse la de hoy.'); fecha = hoy; }
-    if (ms(fecha) > ms(hoy) + DAY) errores.push('La fecha está en el futuro.');
+    if (ms(fecha) > ms(hoy) + DAY) errores.push('Ese día todavía no llegó. Fijate la fecha.');
     let km = num(r.km);
-    if (km != null && (km < 0 || km > 2000000)) { errores.push('El kilometraje no parece válido.'); km = null; }
+    if (km != null && (km < 0 || km > 2000000)) { errores.push('Esos kilómetros parecen mal escritos. Fijate los números.'); km = null; }
     if (km != null) km = Math.round(km);
     let costo = num(r.costo);
-    if (costo != null && costo < 0) { errores.push('El costo no puede ser negativo.'); costo = null; }
+    if (costo != null && costo < 0) { errores.push('Lo que pagaste no puede ser menos que cero. Fijate el monto.'); costo = null; }
     let litros = num(r.litros);
     if (litros != null && (litros <= 0 || litros > 300)) { dudas.push('Los litros no parecen válidos: los saqué.'); litros = null; }
-    if (tipo === 'odometro' && km == null) errores.push('Falta el kilometraje.');
+    if (tipo === 'odometro' && km == null) errores.push('Faltan los kilómetros que marca el tablero.');
     const iv = intervalo(tipo, cfg);
     let proxKm = num(r.proxKm), proxFecha = isIso(r.proxFecha) ? r.proxFecha : null, proxAuto = false;
     if (proxKm != null && km != null && proxKm <= km) { dudas.push('El próximo cambio en km es menor que el km actual: lo saqué.'); proxKm = null; }
@@ -109,10 +110,11 @@ const REG = (() => {
       let estado = 'ok';
       if ((dias != null && dias < 0) || (km != null && km < 0)) estado = 'vencido';
       else if ((dias != null && dias <= cercaD) || (km != null && km <= cercaK)) estado = 'pronto';
-      const partes = [];
-      if (dias != null) partes.push(dias < 0 ? 'venció hace ' + plural(-dias, 'día') : dias === 0 ? 'vence hoy' : 'en ' + plural(dias, 'día'));
-      if (km != null) partes.push(km < 0 ? 'pasado por ' + miles(-km) + ' km' : 'en ' + miles(km) + ' km');
-      else if (r.proxKm != null) partes.push('a los ' + miles(r.proxKm) + ' km (no sé el km actual)');
+      // Si ya venció por una de las dos cuentas (días o km), se dice sólo esa: "en 35 días o te pasaste" confunde
+      const partes = [], vd = dias != null && dias < 0, vk = km != null && km < 0;
+      if (dias != null && (vd || !vk)) partes.push(vd ? 'venció hace ' + plural(-dias, 'día') : dias === 0 ? 'vence hoy' : 'en ' + plural(dias, 'día'));
+      if (km != null && (vk || !vd)) partes.push(vk ? 'te pasaste ' + miles(-km) + ' km' : 'en ' + miles(km) + ' km');
+      else if (km == null && r.proxKm != null && !vd) partes.push('a los ' + miles(r.proxKm) + ' km (no sé cuántos km tiene ahora)');
       out.push({ tipo, nombre: TIPOS[tipo].n, estado, dias, km, proxFecha: r.proxFecha, proxKm: r.proxKm, ultimo: r.fecha, texto: partes.join(' o '), orden: estado === 'vencido' ? -1e6 + (dias || 0) : dias != null ? dias : km != null ? km / 40 : 9e5 });
     }
     return out.sort((a, b) => a.orden - b.orden);
@@ -147,6 +149,6 @@ const REG = (() => {
   // Lecturas de km que salen del propio registro
   const lecturas = (recs) => (recs || []).filter((r) => r.km != null).map((r) => ({ t: ms(r.fecha), km: r.km }));
 
-  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
+  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, num, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
 })();
 if (typeof module !== 'undefined') module.exports = REG;
