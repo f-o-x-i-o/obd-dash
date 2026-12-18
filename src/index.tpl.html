@@ -90,7 +90,7 @@ body:not([data-view=capo]) #bAll{display:none}
 .sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--ink);font-size:19px;line-height:1.4;max-width:26ch}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
-#hmMore[open] summary{color:var(--ink)}
+#hmMore[open] summary{color:var(--ink)}#hmMore[open]{min-height:calc(100dvh - 96px)}
 .sw{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:2px;color:var(--ink);font-size:16px;cursor:pointer}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .15s}
 .sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
@@ -144,6 +144,12 @@ div.card{border-style:dashed;border-color:var(--line)}button.card{border-color:v
 .tipos button{display:flex;gap:10px;align-items:center;min-height:68px;padding:8px 12px;text-align:start;font-size:18px;font-weight:600;line-height:1.15}
 .tipos button .ic{width:30px;height:30px;color:var(--acc)}
 #vozIA{margin-bottom:14px}
+.llenar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:0 0 6px}
+.llenar button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:56px;border-radius:14px;font-size:18px;font-weight:700}
+.llenar button .ic{width:28px;height:28px}
+.llenar button[aria-pressed=true]{background:var(--acc);color:#06121c;border-color:var(--acc)}
+#recIAm{margin:0 0 12px;font-size:16px;line-height:1.4;color:var(--ink)}#recIAm:empty{display:none}
+.form .lleno{border-color:var(--ok)!important;box-shadow:0 0 0 1px var(--ok)}
 .dos{display:grid;gap:14px}
 .dos button{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center;text-align:start;min-height:104px;padding:14px 18px;border-radius:18px}
 .dos button .ic{grid-row:span 2;width:48px;height:48px;stroke-width:1.6}
@@ -405,6 +411,11 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   <div class="db">
     <p class="note" id="recIntro"></p>
     <div class="dud" id="recDud" hidden></div>
+    <div class="llenar" id="recIAr">
+      <button type="button" id="recMic" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span>Decirlo</span></button>
+      <button type="button" id="recCam"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/></svg><span>Sacar foto</span></button>
+    </div>
+    <p id="recIAm" role="status"></p>
     <div class="form">
       <label id="recTipoL">Qué fue<select id="recTipo"></select></label>
       <label>Cuándo<input type="date" id="recFecha"></label>

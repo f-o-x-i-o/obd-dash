@@ -19,6 +19,9 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await pg.route('https://fonts.g*/**', (rt) => rt.abort());
   const shot = async (n) => { if (shots) await pg.screenshot({ path: path.join(shots, n + '.png'), fullPage: true }); };
   const txt = (s) => pg.locator(s).innerText();
+  // dictado simulado: Chrome sin ventana no tiene micrófono. decir() hace lo que haría el usuario: toca, habla y toca «Listo».
+  await pg.addInitScript(() => { window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.__sr = this; } stop() { if (this.onend) this.onend(); } abort() {} }; });
+  const decir = async (boton, frase) => { await pg.click(boton); await pg.evaluate((f) => window.__sr.onresult({ results: [[{ transcript: f }]] }), frase); await pg.click(boton); await pg.waitForTimeout(400); };
 
   await pg.goto(url); await pg.waitForTimeout(1200);
   ok((await txt('#hmTit')) === 'Todavía no conozco tu auto', 'Inicio sin datos: gris');
@@ -33,9 +36,14 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   // registro a mano
   await pg.click('.tabs [data-view=reg]');
   await pg.click('#rgQuick [data-q=voz]');
-  ok(await pg.locator('#vozIA').isHidden() && (await pg.locator('#vozTipos button:visible').count()) === 6, 'sin IA: Registrar algo ofrece los botones por tipo, sin callejones');
+  ok(await pg.locator('#micBtn').isVisible() && await pg.locator('#vozFoto').isHidden() && (await pg.locator('#vozTipos button:visible').count()) === 6, 'sin IA: Registrar algo ofrece hablar y los botones por tipo; la foto no, porque no hay quién la lea');
   await pg.click('#vozTipos [data-t=aceite]');
   ok(/Registrar: cambio de aceite/.test(await txt('#recTit')) && await pg.locator('#recTipoL').isHidden() && await pg.locator('#recLugar').isHidden(), 'formulario corto: tipo ya elegido y lo opcional plegado');
+  // llenar el formulario hablando, sin IA: el teléfono lee la frase y deja vacío lo que no se dijo
+  ok(await pg.locator('#recMic').isVisible() && await pg.locator('#recCam').isHidden(), 'formulario sin IA: se puede decir; la foto no se ofrece');
+  await decir('#recMic', 'ayer en el lubricentro, 91 mil pesos');
+  ok((await pg.inputValue('#recCosto')) === '91000' && (await pg.inputValue('#recKm')) === '' && (await pg.inputValue('#recLugar')) === 'Lubricentro' && /lleno/.test(await pg.getAttribute('#recCosto', 'class')) && !/lleno/.test((await pg.getAttribute('#recKm', 'class')) || '') && /Llené 3 casilleros/.test(await txt('#recIAm')), 'dictado sin IA: llena fecha, monto y lugar; los km quedan vacíos');
+  await pg.evaluate(() => { document.querySelector('#recMas').open = false; });
   await pg.fill('#recKm', '75.000'); await pg.fill('#recCosto', '85 mil'); ok(/85\.000/.test(await txt('#recCostoV')), '"85 mil" se entiende como $ 85.000');
   await pg.click('#recMas summary'); await pg.fill('#recLugar', 'Lubricentro');
   ok(await pg.locator('#recRstL').isHidden(), 'aceite no ofrece reiniciar Salud');
@@ -74,7 +82,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   ok(/Esto entendí \(1 de 2\)/.test(await txt('#recTit')) && /No dijiste la fecha/.test(await txt('#recDud')), 'la IA propone y la app pide confirmar');
   ok((await pg.inputValue('#recLitros')) === '40' && (await pg.inputValue('#recTipo')) === 'combustible', 'formulario con lo que entendió');
   await pg.click('#recSave'); await pg.waitForTimeout(200); await pg.click('#recSave'); await pg.waitForTimeout(300);
-  ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('reg:' + JSON.parse(localStorage.getItem('lastCar')))).filter((r) => r.origen === 'voz').length) === 2, 'dos entradas guardadas con origen voz');
+  ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('reg:' + JSON.parse(localStorage.getItem('lastCar')))).filter((r) => r.origen === 'voz').length) === 3, 'origen voz: las dos entradas dictadas con IA y la del formulario llenado hablando');
 
   // foto del tablero
   iaReply = (b) => ({ entradas: b.messages[0].content[0].type === 'image' ? [{ tipo: 'odometro', fecha: null, km: 75812, costo: null, litros: null, lugar: null, nota: null, proxKm: null, proxFecha: null }] : [], legible: true, comentario: '' });
@@ -86,12 +94,25 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await pg.click('#recSave'); await pg.waitForTimeout(300);
   ok(/75\.812 km/.test(await txt('#rgCar')), 'km actual tomado de la foto');
   ok(/CSV/.test(await pg.locator('#rgCsv').textContent()), 'descargar la planilla CSV disponible');
+  // llenar el formulario de una multa con la voz y con una foto, con IA: lo que falta queda vacío
+  await pg.click('#rgQuick [data-q=voz]'); await pg.click('#vozAsk'); await pg.click('#vozTipos [data-t=""]'); await pg.selectOption('#recTipo', 'multa');
+  ok(await pg.locator('#recMic').isVisible() && await pg.locator('#recCam').isVisible(), 'formulario con IA: botones para decirlo o sacar foto');
+  iaReply = () => ({ entradas: [{ tipo: 'multa', fecha: null, km: null, costo: 96000, litros: null, lugar: 'Ruta 2', nota: null, proxKm: null, proxFecha: null }], legible: true, comentario: '' });
+  await decir('#recMic', 'una multa de 96 mil en la ruta 2');
+  ok((await pg.inputValue('#recCosto')) === '96000' && (await pg.inputValue('#recLugar')) === 'Ruta 2' && (await pg.inputValue('#recKm')) === '' && JSON.stringify(iaSeen[iaSeen.length - 1].b).includes('llenando un formulario'), 'dictado con IA: llena monto y lugar, deja vacíos los km, y avisa a la IA que es una multa');
+  iaReply = () => ({ entradas: [{ tipo: 'multa', fecha: '2026-11-03', km: null, costo: 120500, litros: null, lugar: null, nota: 'Acta 123', proxKm: null, proxFecha: null }], legible: true, comentario: '' });
+  await pg.click('#recCam'); await pg.setInputFiles('#fotoIn', { name: 'm.png', mimeType: 'image/png', buffer: PNG }); await pg.waitForTimeout(800);
+  ok((await pg.inputValue('#recFecha')) === '2026-11-03' && (await pg.inputValue('#recCosto')) === '120500' && (await pg.inputValue('#recLugar')) === 'Ruta 2' && (await pg.inputValue('#recNota')) === 'Acta 123' && (await pg.locator('#recFoto img').count()) === 1 && /Leí la foto/.test(await txt('#recIAm')), 'foto desde el formulario: llena lo que se ve, no borra lo que ya estaba y guarda la foto');
+  await shot('04b-formulario-foto');
+  await pg.click('#recSave'); await pg.waitForTimeout(300);
+  ok(await pg.evaluate(() => JSON.parse(localStorage.getItem('reg:' + JSON.parse(localStorage.getItem('lastCar')))).some((r) => r.tipo === 'multa' && r.costo === 120500 && r.origen === 'foto' && r.foto)), 'la multa se guarda con origen foto');
   await shot('04-registro-lleno');
 
   // Inicio: amarillo por VTV vencida; resumen con IA; veto
   await pg.click('.tabs [data-view=home]'); await pg.waitForTimeout(300);
   ok((await pg.locator('#hmSem').getAttribute('data-e')) === 'amarillo' && /VTV/.test(await txt('#hmLead')), 'Inicio amarillo: la frase nombra la VTV');
-  await shot('05a-inicio-limpio'); await pg.click('#hmMore summary');
+  await shot('05a-inicio-limpio'); await pg.click('#hmMore summary'); await pg.waitForTimeout(900);
+  ok(Math.abs(await pg.evaluate(() => document.querySelector('#hmMore').getBoundingClientRect().top)) < 4, 'Ver más: el detalle sube al borde de arriba, sin tener que deslizar');
   iaReply = () => ({ titular: 'La VTV está vencida', parrafos: ['Tenés la VTV vencida. Del motor la app todavía no sabe nada porque no se conectó.'], que_hacer: ['Sacá turno para la VTV.'], hipotesis: [] });
   await pg.click('[data-hm=ia]'); await pg.waitForTimeout(600);
   ok(/Sacá turno/.test(await txt('#hmTxt')) && /Escrito por IA/.test(await txt('#hmTxt')), 'resumen escrito por IA');
@@ -125,7 +146,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await pg.click('.tabs [data-view=capo]'); await pg.click('#bDisc'); await pg.click('.tabs [data-view=home]'); await pg.click('#hmFoot .sw'); await pg.waitForTimeout(5000);
   ok(/ejemplo/.test(await txt('#hmFoot')) && (await pg.locator('#dCfg').evaluate((d) => !d.open)), 'modo demostración: Inicio con el auto de ejemplo');
   ok((await pg.locator('#hmSem').getAttribute('data-e')) !== 'gris' && /Lavado|lavar|Service|Cambio de aceite|VTV|Seguro/.test(await txt("#hmLead")), 'demostración: hay un aviso de mantenimiento');
-  ok(/Texto de ejemplo/.test(await pg.locator('#hmTxt').textContent()) && (await pg.locator('#hmTxt h3').count()) === 1 && (await txt('#hmLead')).length < 200, 'demostración: texto de ejemplo con el aspecto del de la IA y qué hacer ahora');
+  ok(/Texto de ejemplo/.test(await pg.locator('#hmTxt').textContent()) && (await pg.locator('#hmTxt h3').count()) === 0 && (await txt('#hmLead')).length < 200, 'demostración: texto de ejemplo con qué hacer ahora, sin repetir la frase de arriba');
   await shot('08-demo-inicio');
   await pg.click('.tabs [data-view=reg]'); await pg.waitForTimeout(300);
   ok((await pg.locator('#rgList li').count()) > 50 && (await pg.locator('#rgDue li').count()) >= 5 && /inventado/.test(await txt('#rgCar')), 'demostración: un año de registro y vencimientos');
