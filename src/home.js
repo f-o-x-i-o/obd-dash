@@ -582,7 +582,7 @@ $('#iaTest').onclick = async () => {
 function paquete() {
   const car = curCar(); if (!car || car === 'simulador' || car === 'demo') return null;
   if (!SH.anon[car]) { const a = new Uint8Array(12); crypto.getRandomValues(a); SH.anon[car] = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); LS.set('compartir', SH); }
-  const st = hlLoad(car), info = st.info || {}, p = { app: 'Foxio Car Diagnostics', version: APP_VERSION, instrucciones_ia: IA.PROMPT_V, anon: SH.anon[car], consentimiento: true, creado: new Date().toISOString(), auto: { modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc } };
+  const st = hlLoad(car), info = st.info || {}, p = { app: 'Foxio Móvil', version: APP_VERSION, instrucciones_ia: IA.PROMPT_V, anon: SH.anon[car], consentimiento: true, creado: new Date().toISOString(), auto: { modelo: info.modelo || null, anio: info.anio || null, gnc: !!info.gnc } };
   if (SH.viajes) { p.salud = { estado: SALUD.evaluate(st), viajes: st.trips, casos: st.events.map((e) => ({ t: e.t, tipo: e.tipo, km: e.km, codigos: e.codigos, antes: e.antes })) }; p.viajes = LS.get('viajes:' + car, []); p.motor = LS.get('motor:' + car, null); p.cruces = LS.get('eventos:' + car, []).map((e) => ({ t: e.t, codigo: e.codigo, golpe: !!e.hipotesis })); }
   if (SH.registro) p.registro = recsOf().map((r) => ({ tipo: r.tipo, fecha: r.fecha, km: r.km, costo: r.costo, litros: r.litros, proxKm: r.proxKm, proxFecha: r.proxFecha, origen: r.origen }));
   if (SH.opiniones) p.opiniones = LS.get('opiniones', []).map((o) => ({ t: o.t, v: o.v, que: o.que, voto: o.voto, motivos: o.motivos, numero: o.numero, estado: o.estado }));

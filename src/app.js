@@ -838,7 +838,7 @@ $('#hlEvAdd').onclick = () => {
 };
 $('#hlExport').onclick = () => {
   const st = hlState(), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Car Diagnostics', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Móvil', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
   a.download = 'salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
