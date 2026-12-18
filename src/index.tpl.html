@@ -81,12 +81,18 @@ button.ghost{background:transparent}
 body:not([data-view=capo]) #bAll{display:none}
 .view{padding-bottom:40px}
 .ic{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.sem{display:flex;gap:16px;align-items:center;margin:18px 0 6px;padding:18px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
-.sem .luz{width:58px;height:58px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--line);color:#0f1316}
-.sem .luz .ic{width:34px;height:34px;stroke-width:2.2}
+.sem{display:grid;justify-items:center;text-align:center;gap:14px;margin:0;padding:clamp(36px,9vh,80px) 8px 28px}
+.sem .luz{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:#0f1316}
+.sem .luz .ic{width:60px;height:60px;stroke-width:2.2}
 .sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
-.sem[data-e=rojo]{border-color:#7a2a2a}.sem[data-e=amarillo]{border-color:#6b5320}
-.sem h2{margin:0;font:700 clamp(24px,6vw,32px)/1.1 var(--num)}.sem p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--mute);font-size:17px;max-width:30ch}
+#vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,260px);border-radius:28px}
+#hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:48px;display:flex;align-items:center;justify-content:center;color:var(--mute);cursor:pointer;list-style:none}#hmMore summary::-webkit-details-marker{display:none}
+#hmMore[open] summary{color:var(--ink)}
+.hmFoot{text-align:center;color:var(--mute);font-size:14px;margin:18px 0 0}.hmFoot button{min-height:36px;border:0;background:none;color:var(--mute);padding:0 6px;text-decoration:underline}
+body[data-view=home] .conn>:not(#bConn):not(#bDisc):not(#bInstall){display:none}
+body[data-view=home][data-conn="0"] #st:not([data-k=err]){display:none}
+body[data-view=home] .top h1 span:not(.b){display:none}
 .txt{margin:14px 0;font-size:17px;line-height:1.55}
 .txt h3{margin:0 0 6px;font:600 20px/1.2 var(--num)}
 .txt p{margin:0 0 10px}.txt ul{margin:0 0 10px;padding-left:20px}.txt li{margin:4px 0}
@@ -129,11 +135,14 @@ body:not([data-view=capo]) #bAll{display:none}
 </nav>
 
 <section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
-  <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><div><h2 id="hmTit">Cargando…</h2><p id="hmSub"></p></div></div>
-  <div class="txt" id="hmTxt"></div>
-  <div class="cards" id="hmCards"></div>
+  <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><h2 id="hmTit">Cargando…</h2><p id="hmLead"></p></div>
   <div class="quick" id="hmQuick"></div>
-  <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano. Los detalles técnicos están en Bajo el capó.</p>
+  <details id="hmMore"><summary>Ver más</summary>
+    <div class="txt" id="hmTxt"></div>
+    <div class="cards" id="hmCards"></div>
+    <p class="note">La app no hace diagnósticos ni predice cuándo va a fallar una pieza. Que no haya avisos no quiere decir que el auto esté sano.</p>
+  </details>
+  <p class="hmFoot" id="hmFoot"></p>
 </div></section>
 
 <section class="view" id="vReg" aria-label="Registro" hidden><div class="wrap">
@@ -372,12 +381,13 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 </dialog>
 
 <dialog id="dVoz">
-  <div class="dh"><h2>Contale a la app</h2><button data-close>Cerrar</button></div>
+  <div class="dh"><h2>Registrar algo</h2><button data-close>Cerrar</button></div>
   <div class="db">
     <p class="note">Decí o escribí lo que hiciste o pagaste. Por ejemplo: "hoy cambié el aceite en el lubricentro, 85 mil pesos, con 75.300 km" o "cargué 40 litros por 60 mil".</p>
     <div class="form">
       <textarea id="vozTxt" aria-label="Lo que hiciste o pagaste"></textarea>
-      <div class="row"><button id="micBtn" aria-pressed="false">Hablar</button><button class="pri" id="vozGo">Interpretar</button><button class="ghost" id="vozMan">Cargar a mano</button></div>
+      <div class="row"><button id="micBtn" aria-pressed="false">Hablar</button><button class="pri" id="vozGo">Interpretar</button></div>
+      <div class="row"><button class="ghost" id="vozTicket">Foto de un ticket</button><button class="ghost" id="vozTab">Foto del tablero</button><button class="ghost" id="vozMan">Cargar a mano</button></div>
       <p class="note" id="vozMsg" role="status"></p>
     </div>
   </div>

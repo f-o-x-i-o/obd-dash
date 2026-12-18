@@ -18,7 +18,7 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 
 ## Las tres pestañas
 
-- **Inicio**, para quien no sabe de autos: un semáforo, tarjetas (motor, salud, batería, próximo vencimiento, gastos, viajes) y un resumen en lenguaje llano. El semáforo y el texto fijo salen de reglas; con la IA configurada, Claude escribe el resumen a partir de esos mismos datos.
+- **Inicio**, para quien no sabe de autos: un semáforo, una frase con lo más importante y un botón para registrar algo. En "Ver más" están el resumen en lenguaje llano y las tarjetas (motor, salud, batería, próximo vencimiento, gastos, viajes). El semáforo y el texto fijo salen de reglas; con la IA configurada, Claude escribe el resumen a partir de esos mismos datos.
 - **Registro**: mantenimiento, trámites y gastos del auto en un solo lugar (aceite, service, VTV, batería, cubiertas, lavado, seguro, patente, multas, combustible, peajes, accesorios). Cada entrada puede tener km, costo y próximo vencimiento; la app avisa por fecha o por km, muestra los gastos por mes y por rubro y exporta CSV. Se carga a mano, dictando o con una foto del ticket o del tablero; lo que entiende la IA siempre se confirma antes de guardar.
 - **Bajo el capó**: todo lo técnico (tablero OBD, osciloscopio, códigos, Salud del auto, registros, puente).
 
