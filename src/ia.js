@@ -106,7 +106,8 @@ const IA = (() => {
     if (sm.rojo.length) return { texto: sm.rojo[0], accion: 'Llevalo a un mecánico de confianza.' + mas };
     if (sm.amarillo.length > venc.length) return { texto: sm.amarillo[0], accion: 'Conviene hacerlo revisar.' + mas };
     const v0 = venc.find((v) => v.tipo !== 'lavado') || venc[0]; // el lavado nunca tapa algo más importante
-    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: 'Cuando lo laves, anotalo acá.' + mas } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: 'Cuando lo hagas, anotalo acá.' + mas };
+    // pregunta: el aviso se contesta con un toque ("Ya lo hice" o "Todavía no"); anotar es consecuencia del aviso, no una tarea
+    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: '¿Ya lo lavaste?' + mas, pregunta: v0.tipo } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: '¿Ya lo hiciste?' + mas, pregunta: v0.tipo };
     if (sm.estado === 'gris') return { texto: 'Anotá lo que le hacés y lo que gastás.', accion: 'Yo te aviso cuando venza algo.' };
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto')[0];
     if (prox) return { texto: 'No tenés nada vencido.', accion: 'Lo próximo: ' + minus(prox.nombre) + ', ' + prox.texto + '.' };
@@ -123,7 +124,7 @@ const IA = (() => {
     if (prox.length) p.push('Se acerca: ' + y(prox.slice(0, 3).map((v) => minus(v.nombre).replace(/^cambio de /, '') + ' (' + cuando(v) + ')')) + '.');
     if (!sm.rojo.length && !venc.length && !prox.length) p.push('Nada vencido ni por vencer.');
     if (m.leido && !sm.rojo.length) p.push('Motor: sin avisos de falla. No quiere decir que esté sano.');
-    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes gastaste ' + plata(g.mes_actual) + '.' : '', vj.cantidad ? 'Hiciste ' + vj.cantidad + ' viajes, ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
+    if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes anotaste gastos por ' + plata(g.mes_actual) + '.' : '', vj.cantidad ? 'Hiciste ' + vj.cantidad + ' viajes, ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
     for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y anotalo.');
     if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
     return { titular: c.texto, parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: [], origen: 'ejemplo' };
