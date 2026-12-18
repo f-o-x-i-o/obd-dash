@@ -41,6 +41,32 @@ const REG = (() => {
     const x = parseFloat(s); return Number.isFinite(x) ? (mil ? Math.round(x * 1000) : x) : null;
   };
 
+  // Lee una frase dictada o escrita sin IA: saca tipo, monto, km, litros y fecha con reglas simples.
+  // Es una ayuda para llenar el formulario: lo que no encuentra queda en null y el usuario siempre revisa antes de guardar.
+  const PALABRAS = [['combustible', /nafta|gasoil|di[eé]sel|gnc|combustible|tanque/], ['seguro', /seguro/], ['vtv', /\bvtv\b|verificaci[oó]n/], ['patente', /patente|\barba\b/], ['multa', /multa|infracci[oó]n/],
+    ['lavado', /lav[eéoó]|lavado|lavadero/], ['aceite', /aceite/], ['service', /service|servicio/], ['gomas', /cubierta|goma|neum[aá]tico/], ['bateria', /bater[ií]a/], ['frenos', /freno|pastilla/],
+    ['peaje', /peaje|estacionamiento/], ['filtros', /filtro/], ['distribucion', /distribuci[oó]n/], ['accesorios', /escobilla|l[aá]mpara|repuesto|accesorio/], ['reparacion', /arregl|repar|mec[aá]nico|taller/]];
+  function deTexto(texto, hoy) {
+    const s = ' ' + String(texto || '').toLowerCase().replace(/\s+/g, ' ') + ' ', o = { tipo: null, fecha: null, km: null, costo: null, litros: null, lugar: null, nota: null };
+    for (const [k, re] of PALABRAS) { if (re.test(s)) { o.tipo = k; break; } }
+    o.fecha = /anteayer|antes de ayer/.test(s) ? addDays(hoy, -2) : /\bayer\b/.test(s) ? addDays(hoy, -1) : /\bhoy\b/.test(s) ? hoy : null;
+    let resto = s;
+    const saca = (re, f) => { const m = resto.match(re); if (!m) return null; resto = resto.replace(m[0], ' '); return f(m); };
+    const n = (m) => { const x = num(m[1]); return x == null ? null : Math.round(x * (m[2] ? 1000 : 1)); };
+    o.km = saca(/(\d[\d.,]*)\s*(mil)?\s*(?:km|kil[oó]metros?)\b/, n);
+    o.litros = saca(/(\d+(?:[.,]\d+)?)\s*(?:litros?|lts?)\b/, (m) => num(m[1]));
+    o.costo = saca(/\$\s*(\d[\d.,]*)\s*(mil\b|lucas\b)?/, n);
+    if (o.costo == null) o.costo = saca(/(\d[\d.,]*)\s*(mil|lucas)\b/, n);
+    if (o.costo == null) o.costo = saca(/(\d[\d.,]*)\s*()pesos\b/, n);
+    if (o.costo == null) o.costo = saca(/\b(\d{1,3}(?:\.\d{3})+|\d{4,7})()\b/, n);
+    const l = s.match(/\ben (?:el |la |lo de )?((?:ypf|shell|axion|puma|gulf|lubricentro|taller|gomer[ií]a|lavadero|estaci[oó]n|(?:ruta|autopista|avenida|calle)(?: \d+)?)(?: [a-záéíóúñ]+){0,3}?)(?= con | por | y |[,.]| \d| $)/);
+    if (l) o.lugar = l[1].trim().replace(/^\w/, (c) => c.toUpperCase()).replace(/^Ypf$/, 'YPF');
+    if (!o.tipo && (o.litros != null || /cargu[eé]|\bypf\b|\bshell\b|\baxion\b/.test(s))) o.tipo = 'combustible';
+    if (!o.tipo) o.nota = String(texto || '').trim().slice(0, 300);
+    return o;
+  }
+
+
   // Intervalo vigente de un tipo: lo que eligió el usuario para ese auto, o el típico
   function intervalo(tipo, cfg) {
     const t = TIPOS[tipo] || {}, c = (cfg && cfg[tipo]) || {};
@@ -149,6 +175,6 @@ const REG = (() => {
   // Lecturas de km que salen del propio registro
   const lecturas = (recs) => (recs || []).filter((r) => r.km != null).map((r) => ({ t: ms(r.fecha), km: r.km }));
 
-  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, num, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
+  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, num, deTexto, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
 })();
 if (typeof module !== 'undefined') module.exports = REG;

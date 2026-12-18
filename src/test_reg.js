@@ -58,4 +58,12 @@ eq(R.gastos(recs, hoy, 2).total, 140000, 'gastos: sólo los meses pedidos');
 // CSV
 const csv = R.toCSV([R.normalizar({ tipo: 'accesorios', fecha: hoy, costo: 15000, nota: 'escobillas, "Bosch"' }, hoy).rec]).split('\n');
 eq(csv.length, 2, 'CSV: encabezado y una fila'); eq(csv[1].includes('"escobillas, ""Bosch"""'), true, 'CSV: comillas y comas escapadas');
+
+// frase dictada, leída sin IA: lo que no se dijo queda en null
+const dt = (x) => { const o = R.deTexto(x, hoy); return [o.tipo, o.fecha, o.km, o.costo, o.litros, o.lugar]; };
+eq(dt('hoy cambié el aceite en el lubricentro, 85 mil pesos, con 75.300 km'), ['aceite', hoy, 75300, 85000, null, 'Lubricentro'], 'deTexto: aceite con todo');
+eq(dt('cargué 40 litros por 60 mil en YPF'), ['combustible', null, null, 60000, 40, 'YPF'], 'deTexto: nafta sin decir "nafta"');
+eq(dt('ayer me hicieron una multa de $96.000 en la ruta 2'), ['multa', R.addDays(hoy, -1), null, 96000, null, 'Ruta 2'], 'deTexto: multa');
+eq(dt('pagué la patente'), ['patente', null, null, null, null, null], 'deTexto: sin datos no inventa');
+eq(R.deTexto('algo raro', hoy).nota, 'algo raro', 'deTexto: si no entiende, lo deja como nota');
 console.log(fails ? fails + ' pruebas fallaron' : 'Todas las pruebas pasaron');

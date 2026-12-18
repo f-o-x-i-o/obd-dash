@@ -172,10 +172,12 @@ const IA = (() => {
   });
   const tiposLista = (TIPOS) => Object.keys(TIPOS).map((k) => ({ k, n: TIPOS[k].n }));
   function pedidoResumen(ctx) { return base(SYS_RESUMEN, JSON.stringify(limpiar(ctx)), ESQ_RESUMEN, 'medium'); }
-  function pedidoTexto(texto, hoy, TIPOS) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
-  function pedidoFoto(b64, mime, hoy, TIPOS, pista) {
+  // form: el usuario está llenando un formulario ya abierto (true, o el nombre del tipo si ya lo eligió). Se pide una sola entrada y null en lo que falte.
+  const enForm = (form) => !form ? '' : ' El usuario está llenando un formulario' + (typeof form === 'string' ? ' de «' + form + '»: usá ese tipo' : '') + '. Devolvé una sola entrada y dejá en null todo lo que no esté dicho o no se vea; no completes nada por tu cuenta.';
+  function pedidoTexto(texto, hoy, TIPOS, form) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)) + enForm(form), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
+  function pedidoFoto(b64, mime, hoy, TIPOS, pista, form) {
     const t = tiposLista(TIPOS);
-    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : pista === 'auto' ? 'Foto sacada por el usuario para registrar algo del auto. Si es el tablero, leé el odómetro (tipo odometro). Si es un ticket, factura o comprobante, pasalo al registro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.' }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
+    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: (pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : pista === 'auto' ? 'Foto sacada por el usuario para registrar algo del auto. Si es el tablero, leé el odómetro (tipo odometro). Si es un ticket, factura o comprobante, pasalo al registro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.') + enForm(form) }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
   }
 
   // ---- 5. Llamada. cfg: { modo: 'servidor' | 'clave' | 'no', url, codigo, clave }

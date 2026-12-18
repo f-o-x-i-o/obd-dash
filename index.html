@@ -90,7 +90,7 @@ body:not([data-view=capo]) #bAll{display:none}
 .sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--ink);font-size:19px;line-height:1.4;max-width:26ch}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
-#hmMore[open] summary{color:var(--ink)}
+#hmMore[open] summary{color:var(--ink)}#hmMore[open]{min-height:calc(100dvh - 96px)}
 .sw{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:2px;color:var(--ink);font-size:16px;cursor:pointer}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}.sw i{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:background .15s}
 .sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
@@ -144,6 +144,12 @@ div.card{border-style:dashed;border-color:var(--line)}button.card{border-color:v
 .tipos button{display:flex;gap:10px;align-items:center;min-height:68px;padding:8px 12px;text-align:start;font-size:18px;font-weight:600;line-height:1.15}
 .tipos button .ic{width:30px;height:30px;color:var(--acc)}
 #vozIA{margin-bottom:14px}
+.llenar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:0 0 6px}
+.llenar button{display:flex;gap:10px;align-items:center;justify-content:center;min-height:56px;border-radius:14px;font-size:18px;font-weight:700}
+.llenar button .ic{width:28px;height:28px}
+.llenar button[aria-pressed=true]{background:var(--acc);color:#06121c;border-color:var(--acc)}
+#recIAm{margin:0 0 12px;font-size:16px;line-height:1.4;color:var(--ink)}#recIAm:empty{display:none}
+.form .lleno{border-color:var(--ok)!important;box-shadow:0 0 0 1px var(--ok)}
 .dos{display:grid;gap:14px}
 .dos button{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center;text-align:start;min-height:104px;padding:14px 18px;border-radius:18px}
 .dos button .ic{grid-row:span 2;width:48px;height:48px;stroke-width:1.6}
@@ -405,6 +411,11 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   <div class="db">
     <p class="note" id="recIntro"></p>
     <div class="dud" id="recDud" hidden></div>
+    <div class="llenar" id="recIAr">
+      <button type="button" id="recMic" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span>Decirlo</span></button>
+      <button type="button" id="recCam"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"/><circle cx="12" cy="13.200" r="3.300"/></svg><span>Sacar foto</span></button>
+    </div>
+    <p id="recIAm" role="status"></p>
     <div class="form">
       <label id="recTipoL">Qué fue<select id="recTipo"></select></label>
       <label>Cuándo<input type="date" id="recFecha"></label>
@@ -1331,6 +1342,32 @@ const REG = (() => {
     const x = parseFloat(s); return Number.isFinite(x) ? (mil ? Math.round(x * 1000) : x) : null;
   };
 
+  // Lee una frase dictada o escrita sin IA: saca tipo, monto, km, litros y fecha con reglas simples.
+  // Es una ayuda para llenar el formulario: lo que no encuentra queda en null y el usuario siempre revisa antes de guardar.
+  const PALABRAS = [['combustible', /nafta|gasoil|di[eé]sel|gnc|combustible|tanque/], ['seguro', /seguro/], ['vtv', /\bvtv\b|verificaci[oó]n/], ['patente', /patente|\barba\b/], ['multa', /multa|infracci[oó]n/],
+    ['lavado', /lav[eéoó]|lavado|lavadero/], ['aceite', /aceite/], ['service', /service|servicio/], ['gomas', /cubierta|goma|neum[aá]tico/], ['bateria', /bater[ií]a/], ['frenos', /freno|pastilla/],
+    ['peaje', /peaje|estacionamiento/], ['filtros', /filtro/], ['distribucion', /distribuci[oó]n/], ['accesorios', /escobilla|l[aá]mpara|repuesto|accesorio/], ['reparacion', /arregl|repar|mec[aá]nico|taller/]];
+  function deTexto(texto, hoy) {
+    const s = ' ' + String(texto || '').toLowerCase().replace(/\s+/g, ' ') + ' ', o = { tipo: null, fecha: null, km: null, costo: null, litros: null, lugar: null, nota: null };
+    for (const [k, re] of PALABRAS) { if (re.test(s)) { o.tipo = k; break; } }
+    o.fecha = /anteayer|antes de ayer/.test(s) ? addDays(hoy, -2) : /\bayer\b/.test(s) ? addDays(hoy, -1) : /\bhoy\b/.test(s) ? hoy : null;
+    let resto = s;
+    const saca = (re, f) => { const m = resto.match(re); if (!m) return null; resto = resto.replace(m[0], ' '); return f(m); };
+    const n = (m) => { const x = num(m[1]); return x == null ? null : Math.round(x * (m[2] ? 1000 : 1)); };
+    o.km = saca(/(\d[\d.,]*)\s*(mil)?\s*(?:km|kil[oó]metros?)\b/, n);
+    o.litros = saca(/(\d+(?:[.,]\d+)?)\s*(?:litros?|lts?)\b/, (m) => num(m[1]));
+    o.costo = saca(/\$\s*(\d[\d.,]*)\s*(mil\b|lucas\b)?/, n);
+    if (o.costo == null) o.costo = saca(/(\d[\d.,]*)\s*(mil|lucas)\b/, n);
+    if (o.costo == null) o.costo = saca(/(\d[\d.,]*)\s*()pesos\b/, n);
+    if (o.costo == null) o.costo = saca(/\b(\d{1,3}(?:\.\d{3})+|\d{4,7})()\b/, n);
+    const l = s.match(/\ben (?:el |la |lo de )?((?:ypf|shell|axion|puma|gulf|lubricentro|taller|gomer[ií]a|lavadero|estaci[oó]n|(?:ruta|autopista|avenida|calle)(?: \d+)?)(?: [a-záéíóúñ]+){0,3}?)(?= con | por | y |[,.]| \d| $)/);
+    if (l) o.lugar = l[1].trim().replace(/^\w/, (c) => c.toUpperCase()).replace(/^Ypf$/, 'YPF');
+    if (!o.tipo && (o.litros != null || /cargu[eé]|\bypf\b|\bshell\b|\baxion\b/.test(s))) o.tipo = 'combustible';
+    if (!o.tipo) o.nota = String(texto || '').trim().slice(0, 300);
+    return o;
+  }
+
+
   // Intervalo vigente de un tipo: lo que eligió el usuario para ese auto, o el típico
   function intervalo(tipo, cfg) {
     const t = TIPOS[tipo] || {}, c = (cfg && cfg[tipo]) || {};
@@ -1439,7 +1476,7 @@ const REG = (() => {
   // Lecturas de km que salen del propio registro
   const lecturas = (recs) => (recs || []).filter((r) => r.km != null).map((r) => ({ t: ms(r.fecha), km: r.km }));
 
-  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, num, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
+  return { TIPOS, KEYS, REINICIA, iso, isIso, addDays, num, deTexto, intervalo, normalizar, kmActual, vencimientos, gastos, toCSV, lecturas, miles };
 })();
 
 
@@ -1619,10 +1656,12 @@ const IA = (() => {
   });
   const tiposLista = (TIPOS) => Object.keys(TIPOS).map((k) => ({ k, n: TIPOS[k].n }));
   function pedidoResumen(ctx) { return base(SYS_RESUMEN, JSON.stringify(limpiar(ctx)), ESQ_RESUMEN, 'medium'); }
-  function pedidoTexto(texto, hoy, TIPOS) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
-  function pedidoFoto(b64, mime, hoy, TIPOS, pista) {
+  // form: el usuario está llenando un formulario ya abierto (true, o el nombre del tipo si ya lo eligió). Se pide una sola entrada y null en lo que falte.
+  const enForm = (form) => !form ? '' : ' El usuario está llenando un formulario' + (typeof form === 'string' ? ' de «' + form + '»: usá ese tipo' : '') + '. Devolvé una sola entrada y dejá en null todo lo que no esté dicho o no se vea; no completes nada por tu cuenta.';
+  function pedidoTexto(texto, hoy, TIPOS, form) { const t = tiposLista(TIPOS); return base(sysRegistro(hoy, t), 'El dueño del auto dijo: ' + JSON.stringify(String(texto).slice(0, 2000)) + enForm(form), ESQ_REGISTRO(t.map((x) => x.k)), 'low'); }
+  function pedidoFoto(b64, mime, hoy, TIPOS, pista, form) {
     const t = tiposLista(TIPOS);
-    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : pista === 'auto' ? 'Foto sacada por el usuario para registrar algo del auto. Si es el tablero, leé el odómetro (tipo odometro). Si es un ticket, factura o comprobante, pasalo al registro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.' }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
+    return base(sysRegistro(hoy, t), [{ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } }, { type: 'text', text: (pista === 'tablero' ? 'Foto del tablero del auto: leé el odómetro.' : pista === 'auto' ? 'Foto sacada por el usuario para registrar algo del auto. Si es el tablero, leé el odómetro (tipo odometro). Si es un ticket, factura o comprobante, pasalo al registro.' : 'Foto de un ticket, factura o comprobante del auto: pasalo al registro.') + enForm(form) }], ESQ_REGISTRO(t.map((x) => x.k)), 'low');
   }
 
   // ---- 5. Llamada. cfg: { modo: 'servidor' | 'clave' | 'no', url, codigo, clave }
@@ -1687,7 +1726,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '18/12 01:00';
+const APP_VERSION = '18/12 01:09';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -2914,7 +2953,7 @@ function paintHome(force) {
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
   const voto = cache && useIA ? cache.voto : 0;
-  $('#hmTxt').innerHTML = (useIA || ej ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
+  $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) !== 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     txt.parrafos.map((p) => '<p>' + esc(p).replace(/^([^:.]{3,14}):/, '<b>$1</b>') + '</p>').join('') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
     '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
@@ -2959,6 +2998,8 @@ function quick(ev) {
   if (!curCar()) return openCars(false);
   if (q === 'voz') openVoz(); else if (q === 'mano') openRec(null); else pedirFoto(q);
 }
+// Al abrir "Ver más" el detalle sube al borde de arriba: se lee sin tener que deslizar
+$('#hmMore').addEventListener('toggle', () => { if ($('#hmMore').open) $('#hmMore').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 $('#hmSem').addEventListener('click', () => { $('#hmMore').open = !$('#hmMore').open; }); // tocar el semáforo abre el detalle
 $('#hmQuick').addEventListener('click', quick); $('#rgQuick').addEventListener('click', quick); $('#hmFoot').addEventListener('click', quick); $('#hmFoot2').addEventListener('click', quick);
 
@@ -3015,7 +3056,7 @@ $('#recCosto').addEventListener('input', costoVer);
 // item: entrada (o borrador). opt: { edit, dudas, cola, foto, origen, comentario, fijo }. fijo: el tipo ya se eligió con un botón, no hace falta la lista
 function openRec(item, opt = {}) {
   if (!curCar()) return openCars(false);
-  RC.cola = opt.cola || [item || { tipo: 'otro', fecha: hoyIso() }]; RC.fijo = !!opt.fijo; RC.i = 0; RC.edit = opt.edit ? item : null; RC.foto = opt.foto || null; RC.origen = opt.origen || 'manual'; RC.comentario = opt.comentario || '';
+  RC.cola = opt.cola || [item || { tipo: 'otro', fecha: hoyIso() }]; RC.fijo = !!opt.fijo; RC.i = 0; RC.edit = opt.edit ? item : null; RC.foto = opt.foto || null; RC.origen = opt.origen || 'manual'; RC.lleno = null; RC.comentario = opt.comentario || '';
   showRec(); if (!$('#dRec').open) $('#dRec').showModal();
 }
 async function showRec() {
@@ -3030,18 +3071,65 @@ async function showRec() {
   $('#recKm').value = n.rec.km != null ? n.rec.km : ''; $('#recCosto').value = n.rec.costo != null ? String(n.rec.costo).replace('.', ',') : ''; $('#recLitros').value = n.rec.litros != null ? String(n.rec.litros).replace('.', ',') : '';
   $('#recLugar').value = n.rec.lugar; $('#recNota').value = n.rec.nota;
   $('#recPKm').value = r.proxKm != null && !r.proxAuto ? r.proxKm : ''; $('#recPFecha').value = r.proxFecha && !r.proxAuto ? r.proxFecha : '';
-  $('#recErr').textContent = ''; $$('#dRec .bad').forEach((e) => e.classList.remove('bad')); $('#recDel').hidden = !RC.edit;
+  $('#recErr').textContent = ''; $$('#dRec .bad').forEach((e) => e.classList.remove('bad')); $$('#dRec .lleno').forEach((e) => e.classList.remove('lleno')); $('#recDel').hidden = !RC.edit;
   $('#recMas').open = !!(RC.edit || ia || n.rec.lugar || n.rec.nota || $('#recPKm').value || $('#recPFecha').value); costoVer(); $('#recSkip').hidden = !(ia && RC.cola.length > 1);
-  recTipoChange();
+  recTipoChange(); recIAinit(); if (ia) $('#recIAr').hidden = true;
   const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
   $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
 }
+const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
+let fotoPista = 'ticket', fotoDestino = '';
+// Llenar el formulario hablando o con una foto. Lo que no se dijo o no se ve queda vacío; nada se guarda sin tocar Guardar.
+let recF = null, recFtxt = '';
+const iaLista = () => IA.lista(AI.cfg) && navigator.onLine;
+function recIAinit() {
+  if (recF) { try { recF.abort(); } catch (e) {} recF = null; }
+  $('#recMic').hidden = !SRx; $('#recCam').hidden = !iaLista(); $('#recIAr').hidden = $('#recMic').hidden && $('#recCam').hidden;
+  $('#recMic').setAttribute('aria-pressed', 'false'); $('#recMic').querySelector('span').textContent = 'Decirlo'; $('#recIAm').textContent = '';
+}
+// e: entrada propuesta (campos en null si no se saben). Sólo pisa los casilleros para los que hay dato.
+function recLlenar(e, origen) {
+  const put = (id, v, fmt) => { if (v == null || v === '') return 0; const el = $(id); el.value = fmt ? fmt(v) : v; el.classList.add('lleno'); return 1; };
+  const coma = (v) => String(v).replace('.', ',');
+  let n = 0;
+  if (!RC.fijo && !RC.edit && e.tipo && REG.TIPOS[e.tipo] && e.tipo !== 'otro' && $('#recTipo').value !== e.tipo) { $('#recTipo').value = e.tipo; recTipoChange(); n++; }
+  if (e.fecha && REG.isIso(e.fecha) && e.fecha <= hoyIso()) n += put('#recFecha', e.fecha);
+  n += put('#recCosto', REG.num(e.costo), coma) + put('#recKm', REG.num(e.km)) + ($('#recLitL').hidden ? 0 : put('#recLitros', REG.num(e.litros), coma));
+  const mas = put('#recLugar', e.lugar) + put('#recNota', e.nota) + ($('#recProx').hidden ? 0 : put('#recPKm', REG.num(e.proxKm)) + put('#recPFecha', e.proxFecha && REG.isIso(e.proxFecha) ? e.proxFecha : null));
+  if (mas) $('#recMas').open = true;
+  n += mas; costoVer(); if (n) RC.lleno = origen;
+  return n;
+}
+async function recEntender(texto) {
+  const t = texto.trim(); if (!t) { $('#recIAm').textContent = 'No escuché nada. Tocá «Decirlo» y probá de nuevo.'; return; }
+  let e = null, local = !iaLista();
+  if (!local) {
+    $('#recIAm').textContent = 'Un momento…';
+    try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto(t, hoyIso(), REG.TIPOS, RC.fijo || RC.edit ? REG.TIPOS[$('#recTipo').value].n : true)); e = out && Array.isArray(out.entradas) ? out.entradas[0] : null; } catch (err) { console.warn(err.message); local = true; }
+  }
+  if (local) { e = REG.deTexto(t, hoyIso()); if (RC.fijo || RC.edit) e.nota = null; }
+  const n = e ? recLlenar(e, 'voz') : 0;
+  $('#recIAm').textContent = n ? 'Escuché: «' + t + '». Llené ' + (n === 1 ? 'un casillero' : n + ' casilleros') + ' (en verde). Revisalos y tocá Guardar.' : 'Escuché: «' + t + '», pero no encontré datos para llenar. Probá de nuevo o completalo vos.';
+}
+$('#recMic').onclick = () => {
+  if (recF) { try { recF.stop(); } catch (e) {} return; }
+  try {
+    recF = new SRx(); recF.lang = 'es-AR'; recF.interimResults = true; recF.continuous = true; recFtxt = ''; let fallo = '';
+    recF.onresult = (e) => { let s = ''; for (const r of e.results) s += r[0].transcript; recFtxt = s; $('#recIAm').textContent = 'Te escucho: «' + s + '»'; };
+    recF.onerror = (e) => { fallo = e.error === 'not-allowed' ? 'El teléfono no me dejó usar el micrófono. Completalo vos.' : e.error === 'network' ? 'Para escucharte hace falta internet. Completalo vos.' : e.error === 'no-speech' ? '' : 'No te pude escuchar. Probá de nuevo o completalo vos.'; };
+    recF.onend = () => { if (!recF) return; recF = null; $('#recMic').setAttribute('aria-pressed', 'false'); $('#recMic').querySelector('span').textContent = 'Decirlo'; if (fallo) $('#recIAm').textContent = fallo; else recEntender(recFtxt); };
+    recF.start(); $('#recMic').setAttribute('aria-pressed', 'true'); $('#recMic').querySelector('span').textContent = 'Listo'; $('#recIAm').textContent = 'Te escucho… decí la fecha, cuánto pagaste, dónde. Tocá «Listo» cuando termines.';
+  } catch (e) { recF = null; $('#recIAm').textContent = 'No pude usar el micrófono. Completalo vos.'; }
+};
+$('#recCam').onclick = () => { fotoDestino = 'form'; $('#fotoIn').value = ''; $('#fotoIn').click(); };
+$('#dRec').addEventListener('close', () => { if (recF) { try { recF.abort(); } catch (e) {} recF = null; } });
+
 function nextRec() { RC.i++; if (RC.i < RC.cola.length) showRec(); else { $('#dRec').close(); } UI.regSig = ''; UI.sig = ''; homeTick(); }
 $('#recSkip').onclick = nextRec;
 $('#recSave').onclick = async () => {
   const car = curCar(), t = $('#recTipo').value;
   const raw = { id: RC.edit ? RC.edit.id : undefined, tipo: t, fecha: $('#recFecha').value, km: $('#recKm').value, costo: $('#recCosto').value, litros: t === 'combustible' ? $('#recLitros').value : null, lugar: $('#recLugar').value, nota: $('#recNota').value,
-    proxKm: $('#recProx').hidden ? null : $('#recPKm').value, proxFecha: $('#recProx').hidden ? null : $('#recPFecha').value, origen: RC.edit ? RC.edit.origen : RC.origen, foto: RC.edit ? RC.edit.foto : null };
+    proxKm: $('#recProx').hidden ? null : $('#recPKm').value, proxFecha: $('#recProx').hidden ? null : $('#recPFecha').value, origen: RC.edit ? RC.edit.origen : RC.lleno || RC.origen, foto: RC.edit ? RC.edit.foto : null };
   const n = REG.normalizar(raw, hoyIso(), regCfg());
   if (!$('#recFecha').value) n.errores.push('Falta el día. Tocá «Cuándo» y elegilo.');
   $$('#dRec .bad').forEach((e) => e.classList.remove('bad'));
@@ -3072,12 +3160,11 @@ $('#recDel').onclick = () => { // se borra al toque y se puede deshacer; la foto
 const ATAJOS = [['combustible', 'nafta', 'Nafta o gasoil'], ['seguro', 'escudo', 'Seguro'], ['lavado', 'lavado', 'Lavado'], ['aceite', 'gota', 'Cambio de aceite'], ['vtv', 'papel', 'VTV'], ['', 'mas', 'Otra cosa']];
 $('#vozTipos').innerHTML = ATAJOS.map((a) => '<button data-t="' + a[0] + '">' + ic(a[1]) + '<span>' + a[2] + '</span></button>').join('');
 $('#vozTipos').addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (!b) return; $('#dVoz').close(); if (b.dataset.t) openRec({ tipo: b.dataset.t, fecha: hoyIso() }, { fijo: true }); else openRec(null); });
-const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec0 = null, vozBase = '';
 function vozPaso(escribiendo) { $('#vozDos').hidden = escribiendo; $('#vozEsc').hidden = !escribiendo; }
 function openVoz() {
-  const ia = IA.lista(AI.cfg) && navigator.onLine;
-  $('#vozIA').hidden = !ia; $('#vozMano').open = !ia; $('#vozAsk').textContent = ia ? 'Prefiero anotarlo yo' : '¿Qué querés anotar?';
+  const ia = iaLista(), voz = ia || !!SRx; // sin IA igual se puede hablar: el teléfono lee la frase con reglas simples
+  $('#vozIA').hidden = !voz; $('#vozFoto').hidden = !ia; $('#vozMano').open = !ia; $('#vozAsk').textContent = ia ? 'Prefiero anotarlo yo' : voz ? 'O elegí qué fue' : '¿Qué querés anotar?';
   $('#vozTxt').value = ''; $('#vozMsg').textContent = ''; vozPaso(false); $('#dVoz').showModal();
 }
 function micStop() { if (rec0) { try { rec0.stop(); } catch (e) {} } }
@@ -3100,23 +3187,31 @@ $('#dVoz').addEventListener('close', micStop);
 $('#vozFoto').onclick = () => { $('#dVoz').close(); pedirFoto('auto'); };
 $('#vozGo').onclick = async () => {
   micStop(); const t = $('#vozTxt').value.trim(); if (!t) { $('#vozMsg').textContent = 'Todavía no dijiste nada. Contame qué hiciste o qué pagaste.'; return; }
+  if (!iaLista()) { const e = REG.deTexto(t, hoyIso()); $('#dVoz').close(); return recibirIA({ entradas: [Object.assign(e, { tipo: e.tipo || 'otro' })], comentario: 'Lo leyó el teléfono, sin la IA: fijate que esté bien.' }, 'voz', null); }
   $('#vozMsg').textContent = 'Un momento…'; $('#vozGo').disabled = true;
   try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto(t, hoyIso(), REG.TIPOS)); $('#dVoz').close(); recibirIA(out, 'voz', null); }
   catch (e) { console.warn(e.message); $('#vozMano').open = true; $('#vozMsg').textContent = 'Ahora no lo pude entender. Elegí abajo qué fue y anotalo vos.'; }
   $('#vozGo').disabled = false;
 };
 // Foto de un ticket o del tablero
-let fotoPista = 'ticket';
 const vozAviso = (m) => { if (!$('#dVoz').open) openVoz(); $('#vozIA').hidden = false; vozPaso(false); $('#vozMano').open = true; $('#vozMsg').textContent = m; };
-function pedirFoto(p) { fotoPista = p; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
+function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
 $('#fotoIn').onchange = async (ev) => {
   const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  const enForm = fotoDestino === 'form' && $('#dRec').open; fotoDestino = '';
   $('#busyTxt').textContent = 'Leyendo la foto…'; $('#dBusy').showModal();
   try {
     const envio = await achicar(f, 1568, 0.85), guardar = await achicar(f, 1024, 0.6);
-    const out = await IA.llamar(AI.cfg, IA.pedidoFoto(await aB64(envio), 'image/jpeg', hoyIso(), REG.TIPOS, fotoPista));
-    $('#dBusy').close(); recibirIA(out, 'foto', guardar);
-  } catch (e) { $('#dBusy').close(); console.warn(e.message); vozAviso('No pude leer la foto. Elegí abajo qué fue y anotalo vos.'); }
+    const out = await IA.llamar(AI.cfg, IA.pedidoFoto(await aB64(envio), 'image/jpeg', hoyIso(), REG.TIPOS, enForm ? 'ticket' : fotoPista, enForm ? (RC.fijo || RC.edit ? REG.TIPOS[$('#recTipo').value].n : true) : null));
+    $('#dBusy').close();
+    if (enForm) {
+      const e = out && Array.isArray(out.entradas) ? out.entradas[0] : null, n = e ? recLlenar(e, 'foto') : 0;
+      if (n && !RC.edit) { RC.foto = guardar; $('#recFoto').innerHTML = '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(guardar) + '">'; }
+      $('#recIAm').textContent = n ? 'Leí la foto y llené ' + (n === 1 ? 'un casillero' : n + ' casilleros') + ' (en verde). Lo que no se veía quedó vacío. Revisalos y tocá Guardar.' : (out && out.comentario ? out.comentario + ' ' : 'No encontré datos en la foto. ') + 'Completalo vos.';
+      return;
+    }
+    recibirIA(out, 'foto', guardar);
+  } catch (e) { $('#dBusy').close(); console.warn(e.message); if (enForm) { $('#recIAm').textContent = 'No pude leer la foto. Completalo vos.'; return; } vozAviso('No pude leer la foto. Elegí abajo qué fue y anotalo vos.'); }
 };
 function recibirIA(out, origen, foto) {
   const ent = (out && Array.isArray(out.entradas) ? out.entradas : []).slice(0, 8);
