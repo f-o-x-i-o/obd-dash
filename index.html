@@ -89,6 +89,9 @@ body:not([data-view=capo]) #bAll{display:none}
 .sem[data-e=verde] .luz{background:var(--ok)}.sem[data-e=amarillo] .luz{background:var(--warn)}.sem[data-e=rojo] .luz{background:var(--err)}
 .sem h2{margin:0;font:700 clamp(28px,7vw,38px)/1.1 var(--num)}.sem p{margin:0;color:var(--ink);font-size:19px;line-height:1.4;max-width:26ch}
 #vHome .quick{display:flex;justify-content:center;margin:0 0 28px}#vHome .quick button{min-width:min(100%,280px);min-height:60px;font-size:19px;border-radius:30px}
+.agente{margin:4px 0 22px;padding:16px 18px;border:1px solid var(--edge);border-radius:20px;background:var(--panel);text-align:start}
+#hmAg h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}.agente h3 .ic{width:24px;height:24px}
+.agente p{margin:0 0 8px;font-size:16px;line-height:1.45;color:var(--ink)}.agente p b{color:var(--mute);font-weight:700}.agente p.pie{margin:10px 0 0;font-size:14px;color:var(--mute)}
 #hmMore{border-top:1px solid var(--line)}#hmMore summary{min-height:56px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:17px;cursor:pointer;list-style:none}#hmMore summary::after{content:'';width:9px;height:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}#hmMore[open] summary::after{transform:translateY(2px) rotate(225deg)}#hmMore summary::-webkit-details-marker{display:none}
 #hmMore[open] summary{color:var(--ink)}#hmMore[open]{min-height:calc(100dvh - 96px)}
 .sw{flex-basis:100%;display:flex;gap:12px;align-items:center;justify-content:center;min-height:48px;margin-top:2px;color:var(--ink);font-size:16px;cursor:pointer}
@@ -180,6 +183,10 @@ body.big .view:not(#vCapo),body.big .tabs,body.big #toast,body.big dialog:not(.f
 <section class="view" id="vHome" aria-label="Inicio"><div class="wrap">
   <div class="sem" id="hmSem" data-e="gris"><div class="luz" id="hmLuz"></div><h2 id="hmTit">Cargando…</h2><p id="hmLead"></p></div>
   <div class="quick" id="hmQuick"></div>
+  <aside class="agente" id="hmAg" aria-labelledby="hmAgT" hidden>
+    <h3 id="hmAgT"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.500 13v1.500M14.500 13v1.500M2.500 13v3M21.500 13v3"/><circle cx="12" cy="3.500" r="1"/></svg>Agente</h3>
+    <div id="hmAgB"></div>
+  </aside>
   <details id="hmMore"><summary>Ver más</summary>
     <div class="txt" id="hmTxt"></div>
     <div class="cards" id="hmCards"></div>
@@ -473,6 +480,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   <div class="db">
     <div class="form"><label class="chk"><input type="checkbox" id="demoOn"> Modo demostración</label></div>
     <p class="note">Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. Tus autos y sus datos no se tocan; al apagarlo, lo inventado se borra.</p>
+    <div data-ia hidden>
     <h3>Inteligencia artificial</h3>
     <p class="note">La IA (Claude) escribe el resumen de Inicio y lee lo que le dictás y las fotos de tickets y del tablero. Sin IA la app funciona igual, con textos fijos y carga a mano.</p>
     <div class="form">
@@ -488,6 +496,7 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
     </div>
     <p class="note"><b>Qué se manda a la IA.</b> El estado que ves en Inicio: marca, modelo, año y km si los cargaste, códigos de falla, estados de Salud del auto, vencimientos, total de gastos y cantidad de viajes. Al dictar, el texto; al sacar una foto, la foto. <b>Nunca</b> el VIN ni la ubicación. Las fotos de tickets pueden tener tu nombre o la patente: revisalas antes de mandarlas.</p>
     <p class="note"><b>Qué no está validado.</b> La lectura de tickets y tableros por foto depende de la foto y del formato de cada comercio: por eso siempre te muestra lo que entendió antes de guardar. Los textos de la IA pasan una revisión automática que descarta plazos de falla y frases como "está sano", pero pueden tener errores.</p>
+    </div>
 
     <h3>Ayudar a mejorar la app</h3>
     <p class="note">Hoy los métodos de la app se calibraron con datos públicos, que no alcanzan para medir con cuánta anticipación avisa. Si compartís los datos de tu auto (no los tuyos), se puede medir y mejorar. Es opcional, está apagado y lo podés retirar cuando quieras; la app funciona igual.</p>
@@ -1590,7 +1599,7 @@ const IA = (() => {
     if (sm.rojo.length) return { texto: sm.rojo[0], accion: 'Llevalo a un mecánico de confianza.' + mas };
     if (sm.amarillo.length > venc.length) return { texto: sm.amarillo[0], accion: 'Conviene hacerlo revisar.' + mas };
     const v0 = venc.find((v) => v.tipo !== 'lavado') || venc[0]; // el lavado nunca tapa algo más importante
-    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: 'Cuando lo laves, anotalo acá.' + mas } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: 'Cuando lo hagas, registralo hablando o con una foto.' + mas };
+    if (v0) return v0.tipo === 'lavado' ? { texto: 'Toca lavar el auto.', accion: 'Cuando lo laves, anotalo acá.' + mas } : { texto: v0.nombre + ': ' + v0.texto + '.', accion: 'Cuando lo hagas, anotalo acá.' + mas };
     if (sm.estado === 'gris') return { texto: 'Anotá lo que le hacés y lo que gastás.', accion: 'Yo te aviso cuando venza algo.' };
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto')[0];
     if (prox) return { texto: 'No tenés nada vencido.', accion: 'Lo próximo: ' + minus(prox.nombre) + ', ' + prox.texto + '.' };
@@ -1608,10 +1617,20 @@ const IA = (() => {
     if (!sm.rojo.length && !venc.length && !prox.length) p.push('Nada vencido ni por vencer.');
     if (m.leido && !sm.rojo.length) p.push('Motor: sin avisos de falla. No quiere decir que esté sano.');
     if (g.mes_actual || vj.cantidad) p.push([g.mes_actual ? 'Este mes gastaste ' + plata(g.mes_actual) + '.' : '', vj.cantidad ? 'Hiciste ' + vj.cantidad + ' viajes, ' + vj.km + ' km.' : ''].filter(Boolean).join(' '));
-    for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y registralo con voz o foto.');
+    for (const v of venc.slice(0, 2)) hacer.push(v.tipo === 'lavado' ? 'Lavá el auto y anotalo.' : 'Hacé ' + ({ service: 'el service', vtv: 'la VTV', aceite: 'el cambio de aceite' }[v.tipo] || minus(v.nombre)) + ' y anotalo.');
     if (!hacer.length) hacer.push(prox.length ? 'Andá pensando en ' + minus(prox[0].nombre) + '.' : 'Por ahora nada: podés cerrar la app.');
     return { titular: c.texto, parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: [], origen: 'ejemplo' };
   }
+
+  // Cuadro del agente en Inicio: un solo comentario, el último, que saluda y cuenta una novedad útil; al otro día puede decir otra cosa.
+  // Hoy sólo existen estos ejemplos inventados para el modo demostración: el agente real (un modelo que mira todo el historial en un
+  // servidor y propone hipótesis de trabajo) todavía no está hecho. Siempre hipótesis, nunca diagnósticos ni plazos.
+  const AGENTE_EJ = [
+    '¡Hola! Estuve mirando los viajes: estos dos meses el auto gastó más nafta por kilómetro que antes. Sospecho de la presión de las cubiertas. Es una hipótesis: fijate cuando cargues nafta.',
+    '¡Buenas! La batería tarda más que antes en recuperarse después de arrancar. Puede no ser nada, pero pedí que la midan cuando hagas el service.',
+    '¡Hola! Miré todo y no encontré nada nuevo desde ayer. El service sigue pendiente: cuando lo hagas, anotalo.',
+    '¡Hola de nuevo! El motor tarda un poco más en calentar que el mes pasado. Con frío es esperable: lo sigo mirando y te aviso si cambia.'];
+  function agenteEjemplo(dia) { return { texto: AGENTE_EJ[Math.abs(Math.floor(dia || 0)) % AGENTE_EJ.length], pie: 'Ejemplo inventado: el agente todavía no está conectado.' }; }
 
   // ---- 4. Instrucciones para Claude
   const LIMITES = [
@@ -1711,7 +1730,7 @@ const IA = (() => {
     return { ok: !motivos.length, motivos };
   }
 
-  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, enCorto, ejemplo, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
+  return { MODELO, PROMPT_V, LIMITES, limpiar, viaje, textoCruce, semaforo, fijo, enCorto, ejemplo, agenteEjemplo, AGENTE_EJ, pedidoResumen, pedidoTexto, pedidoFoto, lista, llamar, leer, revisar, GOLPE, FRENADA };
 })();
 
 
@@ -1726,7 +1745,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '18/12 01:09';
+const APP_VERSION = '18/12 01:35';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -2806,6 +2825,9 @@ function saveBridge() {
   paintBridge(); bridgeTick();
 }
 
+// La app funciona como una aplicación tradicional: sin IA, sin micrófono y sin lectura de fotos en la interfaz (decisión del 18/12).
+// El código de IA, dictado y servidor queda en el repo para más adelante; vuelve a la interfaz sólo si en el navegador se guarda conIA = 1 (lo usan las pruebas).
+const CON_IA = (() => { try { return localStorage.getItem('conIA') === '1'; } catch (e) { return false; } })(), iaOn = () => CON_IA && IA.lista(AI.cfg);
 // ---------- Inicio, Registro y Ajustes (se inserta dentro de app.js; lógica en reg.js e ia.js) ----------
 const ICON = {
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5M12 17.3v.2"/>', q: '<path d="M9 9.5a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8M12 17.3v.2"/>',
@@ -2918,7 +2940,7 @@ const firma = (c) => JSON.stringify([IA.semaforo(c), c.salud.numeros.map((n) => 
 const AI = { cfg: Object.assign({ modo: 'no', url: '', codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
 async function genResumen(manual) {
   const car = curCar(); if (!car || AI.busy) return;
-  if (!IA.lista(AI.cfg)) { if (manual) openCfg(); return; }
+  if (!iaOn()) { if (manual) openCfg(); return; }
   if (!navigator.onLine) { AI.err = 'Sin señal: muestro el texto fijo.'; UI.sig = ''; paintHome(true); return; }
   if (!manual && Date.now() - AI.last < 600000) return;
   const ctx = armarContexto(), f = firma(ctx);
@@ -2938,8 +2960,8 @@ function opinar(o) { const l = LS.get('opiniones', []); l.push(Object.assign({ t
 const bars = (vals, hi) => { const m = Math.max(1, ...vals), w = 100 / vals.length; return '<svg class="bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">' + vals.map((v, i) => '<rect x="' + (i * w + 1).toFixed(1) + '" y="' + (30 - Math.max(1, (v / m) * 28)).toFixed(1) + '" width="' + (w - 2).toFixed(1) + '" height="' + Math.max(1, (v / m) * 28).toFixed(1) + '" fill="' + (i === hi ? 'var(--acc)' : 'var(--line)') + '"/>').join('') + '</svg>'; };
 function paintHome(force) {
   const car = curCar(), ctx = armarContexto(), sm = IA.semaforo(ctx), f = firma(ctx);
-  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
-  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, IA.lista(AI.cfg), S.connected]);
+  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = CON_IA && !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
+  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, iaOn(), S.connected]);
   if (!force && sig === UI.sig) return; UI.sig = sig;
   // En modo demostración sin IA se muestra un texto de ejemplo con el aspecto del de la IA, armado con los datos inventados
   const ej = !useIA && car === 'demo', txt = useIA ? cache.res : ej ? IA.ejemplo(ctx) : IA.fijo(ctx), corto = IA.enCorto(ctx);
@@ -2952,12 +2974,16 @@ function paintHome(force) {
   const big = !!LS.get('letraGrande', false);
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
+  // Cuadro del agente: lo único de IA que queda a la vista. Sin servidor todavía, sólo se muestra el ejemplo del modo demostración.
+  const ag = car === 'demo' ? IA.agenteEjemplo(Date.now() / 864e5) : null;
+  $('#hmAg').hidden = !ag;
+  if (ag) $('#hmAgB').innerHTML = '<p>' + esc(ag.texto) + '</p><p class="pie">' + esc(ag.pie) + '</p>';
   const voto = cache && useIA ? cache.voto : 0;
   $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) !== 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     txt.parrafos.map((p) => '<p>' + esc(p).replace(/^([^:.]{3,14}):/, '<b>$1</b>') + '</p>').join('') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
-    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
-    (AI.busy || !IA.lista(AI.cfg) ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej && CON_IA ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
+    (AI.busy || !iaOn() ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
     (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
   // Tarjetas
@@ -3077,11 +3103,11 @@ async function showRec() {
   const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
   $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
 }
-const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SRx = CON_IA ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 let fotoPista = 'ticket', fotoDestino = '';
 // Llenar el formulario hablando o con una foto. Lo que no se dijo o no se ve queda vacío; nada se guarda sin tocar Guardar.
 let recF = null, recFtxt = '';
-const iaLista = () => IA.lista(AI.cfg) && navigator.onLine;
+const iaLista = () => iaOn() && navigator.onLine;
 function recIAinit() {
   if (recF) { try { recF.abort(); } catch (e) {} recF = null; }
   $('#recMic').hidden = !SRx; $('#recCam').hidden = !iaLista(); $('#recIAr').hidden = $('#recMic').hidden && $('#recCam').hidden;
@@ -3195,7 +3221,7 @@ $('#vozGo').onclick = async () => {
 };
 // Foto de un ticket o del tablero
 const vozAviso = (m) => { if (!$('#dVoz').open) openVoz(); $('#vozIA').hidden = false; vozPaso(false); $('#vozMano').open = true; $('#vozMsg').textContent = m; };
-function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
+function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!iaOn()) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
 $('#fotoIn').onchange = async (ev) => {
   const f = ev.target.files && ev.target.files[0]; if (!f) return;
   const enForm = fotoDestino === 'form' && $('#dRec').open; fotoDestino = '';
@@ -3247,20 +3273,20 @@ function paintCfg() {
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
   $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
 }
-function openCfg() { $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+function openCfg() { $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
 $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
 function saveIa() {
   AI.cfg.modo = ($$('[name=iaModo]').find((r) => r.checked) || {}).value || 'no';
   AI.cfg.url = $('#iaUrl').value.trim(); if ($('#iaCod').value.trim()) AI.cfg.codigo = $('#iaCod').value.trim(); if ($('#iaClave').value.trim()) AI.cfg.clave = $('#iaClave').value.trim();
   AI.cfg.auto = $('#iaAuto').checked; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
-  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : IA.lista(AI.cfg) ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
+  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : iaOn() ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
 }
 $('#iaSave').onclick = saveIa;
 $('#iaForget').onclick = () => { AI.cfg.codigo = ''; AI.cfg.clave = ''; AI.cfg.modo = 'no'; LS.set('ia', AI.cfg); UI.sig = ''; paintCfg(); $('#iaMsg').textContent = 'Listo: no queda ninguna clave ni código en este dispositivo.'; };
 $('#iaVer').onclick = () => { const p = $('#iaPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(IA.limpiar(armarContexto()), null, 1); };
 $('#iaTest').onclick = async () => {
-  saveIa(); if (!IA.lista(AI.cfg)) return;
+  saveIa(); if (!iaOn()) return;
   $('#iaMsg').textContent = 'Probando…';
   try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto('ayer lavé el auto, 8 mil pesos', hoyIso(), REG.TIPOS)); $('#iaMsg').textContent = out && out.entradas && out.entradas[0] && out.entradas[0].tipo === 'lavado' ? 'Funciona: la IA entendió la frase de prueba.' : 'La IA contestó, pero no como esperaba: ' + JSON.stringify(out).slice(0, 200); }
   catch (e) { $('#iaMsg').textContent = e.message; }

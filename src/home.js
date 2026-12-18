@@ -1,3 +1,6 @@
+// La app funciona como una aplicación tradicional: sin IA, sin micrófono y sin lectura de fotos en la interfaz (decisión del 18/12).
+// El código de IA, dictado y servidor queda en el repo para más adelante; vuelve a la interfaz sólo si en el navegador se guarda conIA = 1 (lo usan las pruebas).
+const CON_IA = (() => { try { return localStorage.getItem('conIA') === '1'; } catch (e) { return false; } })(), iaOn = () => CON_IA && IA.lista(AI.cfg);
 // ---------- Inicio, Registro y Ajustes (se inserta dentro de app.js; lógica en reg.js e ia.js) ----------
 const ICON = {
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4.5M12 17.3v.2"/>', q: '<path d="M9 9.5a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8M12 17.3v.2"/>',
@@ -110,7 +113,7 @@ const firma = (c) => JSON.stringify([IA.semaforo(c), c.salud.numeros.map((n) => 
 const AI = { cfg: Object.assign({ modo: 'no', url: '', codigo: '', clave: '', auto: true }, LS.get('ia', {})), busy: false, err: '', last: 0 };
 async function genResumen(manual) {
   const car = curCar(); if (!car || AI.busy) return;
-  if (!IA.lista(AI.cfg)) { if (manual) openCfg(); return; }
+  if (!iaOn()) { if (manual) openCfg(); return; }
   if (!navigator.onLine) { AI.err = 'Sin señal: muestro el texto fijo.'; UI.sig = ''; paintHome(true); return; }
   if (!manual && Date.now() - AI.last < 600000) return;
   const ctx = armarContexto(), f = firma(ctx);
@@ -130,8 +133,8 @@ function opinar(o) { const l = LS.get('opiniones', []); l.push(Object.assign({ t
 const bars = (vals, hi) => { const m = Math.max(1, ...vals), w = 100 / vals.length; return '<svg class="bars" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">' + vals.map((v, i) => '<rect x="' + (i * w + 1).toFixed(1) + '" y="' + (30 - Math.max(1, (v / m) * 28)).toFixed(1) + '" width="' + (w - 2).toFixed(1) + '" height="' + Math.max(1, (v / m) * 28).toFixed(1) + '" fill="' + (i === hi ? 'var(--acc)' : 'var(--line)') + '"/>').join('') + '</svg>'; };
 function paintHome(force) {
   const car = curCar(), ctx = armarContexto(), sm = IA.semaforo(ctx), f = firma(ctx);
-  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
-  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, IA.lista(AI.cfg), S.connected]);
+  const cache = car ? LS.get('resumen:' + car, null) : null, useIA = CON_IA && !!(cache && cache.firma === f && IA.revisar(cache.res).ok);
+  const sig = f + '|' + (car || '') + '|' + (useIA ? cache.t : 'f') + '|' + AI.busy + AI.err + '|' + JSON.stringify([ctx.gastos, ctx.viajes_30_dias, ctx.bateria, ctx.vencimientos, ctx.auto, iaOn(), S.connected]);
   if (!force && sig === UI.sig) return; UI.sig = sig;
   // En modo demostración sin IA se muestra un texto de ejemplo con el aspecto del de la IA, armado con los datos inventados
   const ej = !useIA && car === 'demo', txt = useIA ? cache.res : ej ? IA.ejemplo(ctx) : IA.fijo(ctx), corto = IA.enCorto(ctx);
@@ -144,12 +147,16 @@ function paintHome(force) {
   const big = !!LS.get('letraGrande', false);
   $('#hmFoot').innerHTML = (car === 'demo' ? '<span>Auto de ejemplo, datos inventados</span>' : car ? '<button data-q="auto">' + esc(ctx.auto.nombre) + (ctx.conectado_ahora ? ', conectado' : '') + '</button>' : '') + '<button data-q="letra" aria-pressed="' + big + '">' + (big ? 'Letra normal' : 'Letra más grande') + '</button>' +
     '<label class="sw"><input type="checkbox" role="switch" id="hmDemo"' + (DEMO.on ? ' checked' : '') + '><i></i>Modo demostración</label>';
+  // Cuadro del agente: lo único de IA que queda a la vista. Sin servidor todavía, sólo se muestra el ejemplo del modo demostración.
+  const ag = car === 'demo' ? IA.agenteEjemplo(Date.now() / 864e5) : null;
+  $('#hmAg').hidden = !ag;
+  if (ag) $('#hmAgB').innerHTML = '<p>' + esc(ag.texto) + '</p><p class="pie">' + esc(ag.pie) + '</p>';
   const voto = cache && useIA ? cache.voto : 0;
   $('#hmTxt').innerHTML = ((useIA || ej) && txt.titular && $('#hmLead').textContent.indexOf(txt.titular.replace(/\.$/, '')) !== 0 ? '<h3>' + esc(txt.titular) + '</h3>' : '') + (txt.que_hacer && txt.que_hacer.length ? '<ul class="hacer">' + txt.que_hacer.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul>' : '') +
     txt.parrafos.map((p) => '<p>' + esc(p).replace(/^([^:.]{3,14}):/, '<b>$1</b>') + '</p>').join('') +
     (txt.hipotesis || []).map((p) => '<p class="hip"><b>Hipótesis, no comprobada.</b> ' + esc(p) + '</p>').join('') +
-    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
-    (AI.busy || !IA.lista(AI.cfg) ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
+    '<div class="src"><span>' + (AI.busy ? 'La IA está escribiendo…' : useIA ? 'Escrito por IA, ' + hace(cache.t) + '. Puede tener errores.' : ej && CON_IA ? 'Texto de ejemplo del modo demostración: así se ve lo que escribe la IA.' : '') + '</span>' +
+    (AI.busy || !iaOn() ? '' : '<button data-hm="ia">' + (useIA ? 'Volver a escribir' : 'Explicámelo mejor') + '</button>') +
     (useIA ? '<button data-hm="up" aria-pressed="' + (voto === 1) + '" aria-label="Me sirvió">Me sirvió</button><button data-hm="down" aria-pressed="' + (voto === -1) + '" aria-label="No me sirvió">No me sirvió</button>' : '') + '</div>' +
     (AI.err ? '<p class="note">' + esc(AI.err) + '</p>' : '');
   // Tarjetas
@@ -269,11 +276,11 @@ async function showRec() {
   const fid = RC.edit ? RC.edit.foto : null, blob = RC.foto || (fid ? await fotoGet(fid).catch(() => null) : null);
   $('#recFoto').innerHTML = blob ? '<img alt="Foto guardada con la entrada" src="' + URL.createObjectURL(blob) + '">' : '';
 }
-const SRx = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SRx = CON_IA ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 let fotoPista = 'ticket', fotoDestino = '';
 // Llenar el formulario hablando o con una foto. Lo que no se dijo o no se ve queda vacío; nada se guarda sin tocar Guardar.
 let recF = null, recFtxt = '';
-const iaLista = () => IA.lista(AI.cfg) && navigator.onLine;
+const iaLista = () => iaOn() && navigator.onLine;
 function recIAinit() {
   if (recF) { try { recF.abort(); } catch (e) {} recF = null; }
   $('#recMic').hidden = !SRx; $('#recCam').hidden = !iaLista(); $('#recIAr').hidden = $('#recMic').hidden && $('#recCam').hidden;
@@ -387,7 +394,7 @@ $('#vozGo').onclick = async () => {
 };
 // Foto de un ticket o del tablero
 const vozAviso = (m) => { if (!$('#dVoz').open) openVoz(); $('#vozIA').hidden = false; vozPaso(false); $('#vozMano').open = true; $('#vozMsg').textContent = m; };
-function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!IA.lista(AI.cfg)) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
+function pedirFoto(p) { fotoPista = p; fotoDestino = ''; if (!iaOn()) return vozAviso('Ahora no puedo leer fotos. Elegí abajo qué fue y anotalo vos.'); $('#fotoIn').value = ''; $('#fotoIn').click(); }
 $('#fotoIn').onchange = async (ev) => {
   const f = ev.target.files && ev.target.files[0]; if (!f) return;
   const enForm = fotoDestino === 'form' && $('#dRec').open; fotoDestino = '';
@@ -439,20 +446,20 @@ function paintCfg() {
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
   $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
 }
-function openCfg() { $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+function openCfg() { $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
 $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
 function saveIa() {
   AI.cfg.modo = ($$('[name=iaModo]').find((r) => r.checked) || {}).value || 'no';
   AI.cfg.url = $('#iaUrl').value.trim(); if ($('#iaCod').value.trim()) AI.cfg.codigo = $('#iaCod').value.trim(); if ($('#iaClave').value.trim()) AI.cfg.clave = $('#iaClave').value.trim();
   AI.cfg.auto = $('#iaAuto').checked; LS.set('ia', AI.cfg); AI.err = ''; UI.sig = ''; paintCfg();
-  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : IA.lista(AI.cfg) ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
+  $('#iaMsg').textContent = AI.cfg.modo === 'no' ? 'Guardado: sin IA.' : iaOn() ? 'Guardado.' : 'Falta ' + (AI.cfg.modo === 'servidor' ? 'la dirección o el código.' : 'la clave.');
 }
 $('#iaSave').onclick = saveIa;
 $('#iaForget').onclick = () => { AI.cfg.codigo = ''; AI.cfg.clave = ''; AI.cfg.modo = 'no'; LS.set('ia', AI.cfg); UI.sig = ''; paintCfg(); $('#iaMsg').textContent = 'Listo: no queda ninguna clave ni código en este dispositivo.'; };
 $('#iaVer').onclick = () => { const p = $('#iaPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(IA.limpiar(armarContexto()), null, 1); };
 $('#iaTest').onclick = async () => {
-  saveIa(); if (!IA.lista(AI.cfg)) return;
+  saveIa(); if (!iaOn()) return;
   $('#iaMsg').textContent = 'Probando…';
   try { const out = await IA.llamar(AI.cfg, IA.pedidoTexto('ayer lavé el auto, 8 mil pesos', hoyIso(), REG.TIPOS)); $('#iaMsg').textContent = out && out.entradas && out.entradas[0] && out.entradas[0].tipo === 'lavado' ? 'Funciona: la IA entendió la frase de prueba.' : 'La IA contestó, pero no como esperaba: ' + JSON.stringify(out).slice(0, 200); }
   catch (e) { $('#iaMsg').textContent = e.message; }
