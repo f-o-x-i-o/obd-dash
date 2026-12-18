@@ -13,7 +13,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   const url = 'http://localhost:' + srv.address().port + '/';
   const br = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const pg = await br.newPage({ viewport: { width: 390, height: 844 } });
-  const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && !/fonts|Failed to load resource|navigator.vibrate/.test(m.text())) errs.push(m.text()); });
   let iaReply = null, iaSeen = [];
   await pg.route('https://api.anthropic.com/**', async (rt) => { const b = JSON.parse(rt.request().postData()); iaSeen.push({ b, h: rt.request().headers() }); await rt.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(iaReply(b)) }] }) }); });
   await pg.route('https://fonts.g*/**', (rt) => rt.abort());
@@ -114,6 +114,21 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   await shot('07-capo');
   await pg.click('.tabs [data-view=home]'); await pg.waitForTimeout(2500);
   ok(/Simulador/.test(await txt('#hmFoot')), 'con el simulador conectado, Inicio muestra el simulador');
+  // modo demostración: auto de ejemplo con datos, y al apagarlo vuelve lo propio
+  await pg.click('#bDisc'); await pg.click('.tabs [data-view=home]'); await pg.click('#hmFoot [data-q=cfg]'); await pg.check('#demoOn'); await pg.waitForTimeout(5000);
+  ok(/ejemplo/.test(await txt('#hmFoot')) && (await pg.locator('#dCfg').evaluate((d) => !d.open)), 'modo demostración: Inicio con el auto de ejemplo');
+  ok((await pg.locator('#hmSem').getAttribute('data-e')) !== 'gris' && /Lavado|Cambio de aceite|VTV|Seguro/.test(await txt('#hmLead')), 'demostración: hay un aviso de mantenimiento');
+  await shot('08-demo-inicio');
+  await pg.click('.tabs [data-view=reg]'); await pg.waitForTimeout(300);
+  ok((await pg.locator('#rgList li').count()) > 50 && (await pg.locator('#rgDue li').count()) >= 5 && /inventado/.test(await txt('#rgCar')), 'demostración: un año de registro y vencimientos');
+  await shot('09-demo-registro');
+  await pg.click('.tabs [data-view=capo]'); ok((await pg.locator('#grid .tile').count()) > 20 && await pg.evaluate(() => __obd.S.connected && __obd.S.demo), 'demostración: simulador conectado');
+  await pg.click('#bHealth'); ok(/Auto de ejemplo/.test(await txt('#hlCar')) && /Normal/.test(await txt('#hlCards')), 'demostración: Salud con viajes aprendidos'); await pg.click('#dHealth [data-close]');
+  ok(await pg.evaluate(() => __obd.paquete()) === null, 'demostración: nada para compartir');
+  await pg.reload(); await pg.waitForTimeout(4000);
+  ok(/ejemplo/.test(await txt('#hmFoot')) && await pg.evaluate(() => __obd.S.connected && __obd.S.demo), 'demostración: sigue al reabrir la app');
+  await pg.evaluate(() => __obd.setDemo(false)); await pg.waitForTimeout(500);
+  ok(/Tiggo/.test(await txt('#hmFoot')) && await pg.evaluate(() => !localStorage.getItem('reg:demo') && !__obd.S.connected && JSON.parse(localStorage.getItem('reg:' + JSON.parse(localStorage.getItem('lastCar')))).length >= 5), 'al apagarlo: se borra lo inventado y vuelve el auto propio, intacto');
   const rr = await pg.evaluate(() => __obd.runOp({ op: 'inicio' }).then((r) => r.ok && !!r.semaforo));
   ok(rr, 'puente: operación inicio');
   ok(errs.length === 0, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));

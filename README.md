@@ -22,6 +22,10 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 - **Registro**: mantenimiento, trámites y gastos del auto en un solo lugar (aceite, service, VTV, batería, cubiertas, lavado, seguro, patente, multas, combustible, peajes, accesorios). Cada entrada puede tener km, costo y próximo vencimiento; la app avisa por fecha o por km, muestra los gastos por mes y por rubro y exporta CSV. Se carga a mano, dictando o con una foto del ticket o del tablero; lo que entiende la IA siempre se confirma antes de guardar.
 - **Bajo el capó**: todo lo técnico (tablero OBD, osciloscopio, códigos, Salud del auto, registros, puente).
 
+## Modo demostración
+
+En Ajustes. Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. No toca los autos reales, no se comparte y al apagarlo lo inventado se borra.
+
 ## Inteligencia artificial
 
 La clave de la API nunca va en la página. Dos modos, en Ajustes: un servidor propio que guarda la clave (`server/`, Cloudflare Worker) o una clave propia guardada sólo en el teléfono. Sin IA la app funciona con textos fijos y carga a mano. A la IA no se le manda el VIN ni la ubicación; "Ver qué se manda" muestra el contenido exacto.

@@ -80,6 +80,7 @@ const IA = (() => {
     return { estado, rojo, amarillo: ama };
   }
   const TITULO = { rojo: 'Hay algo para revisar pronto', amarillo: 'Hay avisos para mirar', verde: 'Sin avisos por ahora', gris: 'Todavía no conozco tu auto' };
+  const minus = (n) => (/^[A-ZÁÉÍÓÚ]{2}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1)); // VTV queda en mayúsculas
   function fijo(ctx) {
     const sm = semaforo(ctx), m = ctx.motor || {}, s = ctx.salud || {}, p = [], hacer = [];
     if (sm.estado === 'gris') {
@@ -92,8 +93,8 @@ const IA = (() => {
       if ((s.numeros || []).length && (s.numeros || []).every((n) => n.estado === 'aprendiendo' || n.estado === 'sin datos')) p.push('Salud del auto todavía está aprendiendo (' + (s.viajes || 0) + ' viajes analizados). Mientras aprende no avisa nada.');
     }
     const prox = (ctx.vencimientos || []).filter((v) => v.estado === 'pronto');
-    if (prox.length) p.push('Se acerca: ' + prox.map((v) => v.nombre.toLowerCase() + ' (' + v.texto + ')').join('; ') + '.');
-    for (const v of (ctx.vencimientos || []).filter((x) => x.estado === 'vencido')) hacer.push(v.tipo === 'lavado' ? 'Toca lavar el auto.' : 'Ponete al día con: ' + v.nombre.toLowerCase() + '.');
+    if (prox.length) p.push('Se acerca: ' + prox.map((v) => minus(v.nombre) + ' (' + v.texto + ')').join('; ') + '.');
+    for (const v of (ctx.vencimientos || []).filter((x) => x.estado === 'vencido')) hacer.push(v.tipo === 'lavado' ? 'Toca lavar el auto.' : 'Ponete al día con: ' + minus(v.nombre) + '.');
     const hip = (ctx.eventos || []).filter((e) => e.hipotesis).slice(0, 2).map((e) => e.texto);
     return { titular: TITULO[sm.estado], parrafos: p, que_hacer: hacer.slice(0, 3), hipotesis: hip, origen: 'reglas' };
   }
