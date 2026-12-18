@@ -164,6 +164,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
   ok(await pg.locator('#hmAg').isHidden(), 'fuera de la demostración no hay cuadro del agente');
   await pg.click('.tabs [data-view=reg]'); await pg.waitForTimeout(300);
   ok((await pg.locator('#rgPet .pet').count()) === 1 && (await pg.locator('#vozTit .pet').count()) === 1 && (await pg.locator('#csTit .pet').count()) === 1, 'el personaje acompaña en Registro, Registrar algo y Tu auto');
+  ok((await pg.locator('#splash').count()) === 0, 'sin pantalla de inicio propia: queda sólo la del sistema');
   // La app como se publica: tradicional, sin IA, sin micrófono y sin lectura de fotos en la interfaz
   const cx2 = await br.newContext({ viewport: { width: 390, height: 844 } }), p2 = await cx2.newPage();
   p2.on('pageerror', (e) => errs.push(e.message));
