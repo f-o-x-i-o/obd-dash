@@ -53,6 +53,14 @@ eq(SA.evaluate(st4).mezcla.estado, 'fuera de rango', 'auto que arranca con la me
 st4.info.gnc = true; eq(SA.evaluate(st4).mezcla.estado, 'normal', 'con GNC declarado no se aplica el límite de mezcla');
 SA.addEvent(st3, { tipo: 'reparación', texto: 'termostato' });
 eq([st3.trips.length, st3.events.length, st3.events[0].antes.length > 0], [0, 1, true], 'service: guarda el caso y reinicia la referencia');
+// auto sin sensor de caudal: no queda "aprendiendo" para siempre
+const st5 = SA.newState(); eq(SA.evaluate(st5).caudal.estado, 'aprendiendo', 'sin viajes: caudal todavía aprende');
+SA.addTrip(st5, synthTrip(3).map((r) => Object.assign(r, { maf: null })), t0);
+eq([SA.evaluate(st5).caudal.estado, SA.evaluate(st5).presion.estado], ['sin datos', 'aprendiendo'], 'auto sin caudal: sin datos, y la presión sigue aprendiendo');
+// viajes recuperados
+eq([SA.counted(st5, t0), SA.counted(st5, t0 + 1)], [true, false], 'reconoce un viaje ya contado');
+SA.addEvent(st5, { t: t0 + 100 }); eq([SA.counted(st5, t0), SA.counted(st5, t0 + 50), SA.counted(st5, t0 + 200)], [true, true, false], 'los viajes anteriores a un arreglo no vuelven a entrar');
+eq([SA.running(synthTrip(1)), SA.running(synthTrip(1).map((r) => Object.assign(r, { rpm: 0 })))], [true, false], 'sólo contacto puesto: no es un viaje');
 
 // ---- Datos reales de autos sanos (opcional)
 const path = process.argv[2];

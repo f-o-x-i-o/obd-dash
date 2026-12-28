@@ -69,7 +69,7 @@ La app aprende cómo se comporta tu auto y te avisa cuando algo cambia de forma 
 
 Cuando un número cambia o queda fuera de rango, aparece arriba de todo junto a las otras alertas.
 
-**Qué mira.** Cuatro números por viaje: la corrección de mezcla, la temperatura a la que trabaja el motor, la presión de admisión y, si tu auto lo informa, el caudal de aire. Un viaje cuenta si dura 10 minutos o más.
+**Qué mira.** Cuatro números por viaje: la corrección de mezcla, la temperatura a la que trabaja el motor, la presión de admisión y, si tu auto lo informa, el caudal de aire. Un viaje cuenta si dura 10 minutos o más. Si el teléfono cierra la app antes de que se corte la conexión, el viaje se analiza la próxima vez que la abras.
 
 **Cómo aprende.** Los primeros 5 viajes ajustan cómo respira tu motor. Después necesita entre 10 y 40 viajes hasta que su referencia deja de moverse. Mientras aprende no avisa nada.
 
