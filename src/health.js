@@ -114,8 +114,9 @@ const SALUD = (() => {
   }
   // ¿Este viaje ya se tuvo en cuenta? Está en la historia, quedó en un caso, o es anterior al último arreglo
   const counted = (st, t) => st.trips.some((x) => x.t === t) || st.events.some((e) => e.t >= t || (e.antes || []).some((x) => x.t === t));
-  // Al menos la mitad del registro con el motor en marcha: descarta ratos con sólo el contacto puesto
-  const running = (tab) => tab.length > 0 && tab.filter((r) => ok(r.rpm) && r.rpm > 500).length >= tab.length / 2;
+  // Motor en marcha en al menos la mitad de lo leído: descarta ratos con sólo el contacto puesto.
+  // Sólo mira los segundos con lectura: si el teléfono pausó la app en el medio, ese hueco no dice que el motor estuviera parado.
+  const running = (tab) => { const k = tab.filter((r) => ok(r.rpm)); return k.length > 0 && k.filter((r) => r.rpm > 500).length >= k.length / 2; };
   // Evento declarado por el usuario (service, reparación): guarda el caso y reinicia la referencia
   function addEvent(st, ev) {
     st.events.push(Object.assign({ antes: st.trips.slice(-40) }, ev));

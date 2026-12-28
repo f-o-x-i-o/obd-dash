@@ -781,32 +781,41 @@ const hlKey = (vin) => 'salud:' + (vin || 'sin-vin');
 const hlVin = () => (LS.get('demoOn', false) ? 'demo' : S.connected && !S.demo ? carKey() : LS.get('lastCar', null) || LS.get('salud:lastVin', null));
 const hlLoad = (vin) => LS.get(hlKey(vin), null) || SALUD.newState();
 // Al cerrar cada conexión: resumen del viaje y guardado. El simulador de conexión no cuenta.
+// Devuelve qué pasó con el viaje: 'cuenta', 'corto', 'parado' (motor sin girar) o 'arreglo' (anterior al último arreglo anotado).
 async function healthTrip(se, tarde) {
-  if (se.simulador) return;
+  if (se.simulador) return null;
   const rows = (await sessionRows(se.id)).filter((r) => typeof r.v === 'number').map((r) => ({ t: r.t, id: r.p, v: r.v }));
   const key = se.car || se.vin;
-  if (!key || key === 'sin-vin') return; // sin auto elegido no se mezcla con nada
+  if (!key || key === 'sin-vin') return null; // sin auto elegido no se mezcla con nada
   const st = hlLoad(key), tab = SALUD.toTable(rows);
-  if (tarde ? SALUD.counted(st, se.id) || !SALUD.running(tab) : st.trips.some((x) => x.t === se.id)) return;
-  const tr = SALUD.addTrip(st, tab, se.id);
-  if (!tr) return;
+  if (st.trips.some((x) => x.t === se.id)) return 'cuenta';
+  if (tarde) {
+    if (!(SALUD.summary(tab).dur >= 10)) return 'corto';
+    // Si está en la lista de viajes terminó bien y Salud ya lo contó: si no figura es porque un arreglo reinició la cuenta
+    if (SALUD.counted(st, se.id) || LS.get('viajes:' + key, []).some((x) => x.t === se.id)) return 'arreglo';
+    if (!SALUD.running(tab)) return 'parado';
+  }
+  if (!SALUD.addTrip(st, tab, se.id)) return 'corto';
   st.trips.sort((a, b) => a.t - b.t);
   LS.set(hlKey(key), st);
   HL.eval = null; tickAlerts();
+  return 'cuenta';
 }
 // Si Android cierra la app antes de que se corte la conexión, endSession no corre: el viaje queda en Registros sin analizar.
 // Al abrir, y cada 5 minutos, se analizan esos viajes. Se espera a que lleven 5 minutos sin filas nuevas, por si otra ventana los está grabando.
-const QUIETO = 5 * 60000;
+// Sólo se anota el resultado en la ficha de cada grabación; las lecturas no se tocan. Si cambia el criterio se sube ANALISIS y se miran todas de nuevo.
+const QUIETO = 5 * 60000, ANALISIS = 2;
 let recuperando = false;
 async function recoverTrips() {
   if (recuperando) return; recuperando = true;
   try {
     for (const se of (await sessions()).reverse()) {
       const key = se.car || se.vin;
-      if (se.analizado || se.simulador || !key || key === 'sin-vin' || (DB.sess && DB.sess.id === se.id) || Date.now() - (se.fin ? Date.parse(se.fin) : se.id) < QUIETO) continue;
-      // Un viaje que ya está en la lista de viajes terminó bien y Salud ya lo miró
-      if (!LS.get('viajes:' + key, []).some((x) => x.t === se.id)) { await healthTrip(se, true); await tripDone(se); }
-      await tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(Object.assign({}, se, { analizado: true })));
+      if (se.analizado === ANALISIS || se.simulador || !key || key === 'sin-vin' || (DB.sess && DB.sess.id === se.id) || Date.now() - (se.fin ? Date.parse(se.fin) : se.id) < QUIETO) continue;
+      try { // un viaje que no se puede leer no frena a los demás
+        const motivo = await healthTrip(se, true); await tripDone(se);
+        await tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(Object.assign({}, se, { analizado: ANALISIS, motivo })));
+      } catch (e) {}
     }
   } catch (e) {} finally { recuperando = false; }
 }
@@ -824,11 +833,14 @@ function hlSpark(r) {
 async function paintSaved() {
   const el = $('#hlSaved'), car = hlVin(); el.hidden = !!HL.demo || !car || car === 'demo'; if (el.hidden) return;
   try {
-    const l = (await sessions()).filter((x) => !x.simulador && (x.car || x.vin) === car && x.filas > 0), n = hlLoad(car).trips.length;
+    const l = (await sessions()).filter((x) => !x.simulador && (x.car || x.vin) === car && x.filas > 0), trips = hlLoad(car).trips, n = trips.length, no = {};
+    for (const x of l) if (!trips.some((t) => t.t === x.id) && !(DB.sess && DB.sess.id === x.id)) { const m = x.analizado !== ANALISIS ? 'falta' : x.motivo === 'cuenta' ? 'arreglo' : x.motivo; no[m] = (no[m] || 0) + 1; }
+    const PQ = { corto: 'de menos de 10 minutos', parado: 'con el motor parado', arreglo: 'de antes del último arreglo que anotaste', falta: 'todavía sin analizar' };
+    const porque = Object.keys(PQ).filter((k) => no[k]).map((k) => no[k] + ' ' + PQ[k]).join(', ');
     const min = Math.round(l.reduce((a, x) => a + (x.fin ? Date.parse(x.fin) - x.id : 0), 0) / 60000), datos = l.reduce((a, x) => a + x.filas, 0);
     if (HL.demo || hlVin() !== car) return;
     const h = Math.floor(min / 60);
-    el.innerHTML = '<b>Información guardada:</b> ' + REG.miles(datos) + (datos === 1 ? ' dato' : ' datos') + ' en ' + l.length + (l.length === 1 ? ' grabación' : ' grabaciones') + ' (' + (h ? h + ' h ' : '') + (min % 60) + ' min).<br><b>Viajes que cuentan:</b> ' + n + (n < 10 ? ' de los 10 que hacen falta como mínimo.' : '.') + (DB.sess && !DB.sess.simulador && DB.sess.car === car ? '<br>Grabando ahora: este viaje se suma al terminar.' : '');
+    el.innerHTML = '<b>Información guardada:</b> ' + REG.miles(datos) + (datos === 1 ? ' dato' : ' datos') + ' en ' + l.length + (l.length === 1 ? ' grabación' : ' grabaciones') + ' (' + (h ? h + ' h ' : '') + (min % 60) + ' min).<br><b>Viajes que cuentan:</b> ' + n + (n < 10 ? ' de los 10 que hacen falta como mínimo.' : '.') + (porque ? '<br><b>No cuentan:</b> ' + porque + '.' : '') + (DB.sess && !DB.sess.simulador && DB.sess.car === car ? '<br>Grabando ahora: este viaje se suma al terminar.' : '');
   } catch (e) { el.textContent = 'No puedo leer lo guardado: ' + e.message; }
 }
 setInterval(() => { if ($('#dHealth').open) paintSaved(); }, 2000);
