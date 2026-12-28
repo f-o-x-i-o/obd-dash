@@ -112,6 +112,10 @@ const SALUD = (() => {
     st.trips.push(trip);
     return trip;
   }
+  // ¿Este viaje ya se tuvo en cuenta? Está en la historia, quedó en un caso, o es anterior al último arreglo
+  const counted = (st, t) => st.trips.some((x) => x.t === t) || st.events.some((e) => e.t >= t || (e.antes || []).some((x) => x.t === t));
+  // Al menos la mitad del registro con el motor en marcha: descarta ratos con sólo el contacto puesto
+  const running = (tab) => tab.length > 0 && tab.filter((r) => ok(r.rpm) && r.rpm > 500).length >= tab.length / 2;
   // Evento declarado por el usuario (service, reparación): guarda el caso y reinicia la referencia
   function addEvent(st, ev) {
     st.events.push(Object.assign({ antes: st.trips.slice(-40) }, ev));
@@ -140,6 +144,8 @@ const SALUD = (() => {
       const c = NUM[key], x = st.trips.map((t) => t[key]).filter(ok);
       const r = { key, name: c.name, unit: c.unit, n: x.length, estado: 'sin datos', serie: x.slice(-30) };
       const fitting = MODEL[key] && !st.fit[key].m;
+      // Hubo viajes válidos y ninguno trajo este número (p. ej. autos sin sensor de caudal): no está aprendiendo, no hay dato
+      if (fitting && !st.fit[key].buf.length && st.trips.length) { r.detalle = 'Los viajes analizados no trajeron datos suficientes para este número. Puede que tu auto no lo informe.'; out[key] = r; continue; }
       if (fitting) { r.estado = 'aprendiendo'; r.detalle = 'Ajustando el modelo propio: viaje ' + st.fit[key].buf.length + ' de ' + NFIT; out[key] = r; continue; }
       if (!x.length) { out[key] = r; continue; }
       const nb = readyAt(x, c.floor);
@@ -179,6 +185,6 @@ const SALUD = (() => {
     return st;
   }
 
-  return { PIDS, NUM, KEYS, LIM, demoState, toTable, summary, fit, residual, newState, addTrip, addEvent, readyAt, zSeries, flagAt, onsets, evaluate, median, madSd };
+  return { PIDS, NUM, KEYS, LIM, demoState, toTable, summary, fit, residual, newState, addTrip, counted, running, addEvent, readyAt, zSeries, flagAt, onsets, evaluate, median, madSd };
 })();
 if (typeof module !== 'undefined') module.exports = SALUD;

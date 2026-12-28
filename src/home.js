@@ -83,7 +83,7 @@ async function tripDone(se) {
   const key = se.car || se.vin; if (!key || key === 'sin-vin') return;
   const v = IA.viaje(await sessionRows(se.id));
   if (!(v.km >= 0.2 || v.min >= 2)) return;
-  const l = LS.get('viajes:' + key, []); l.push({ t: se.id, km: v.km, min: v.min, golpes: v.conAcc ? v.golpes : null, frenadas: v.frenadas }); LS.set('viajes:' + key, l.slice(-300));
+  const l = LS.get('viajes:' + key, []); if (l.some((x) => x.t === se.id)) return; l.push({ t: se.id, km: v.km, min: v.min, golpes: v.conAcc ? v.golpes : null, frenadas: v.frenadas }); l.sort((a, b) => a.t - b.t); LS.set('viajes:' + key, l.slice(-300));
   if (v.cruces.length) { const e = LS.get('eventos:' + key, []); for (const c of v.cruces) e.push({ t: c.t, codigo: c.codigo, hipotesis: c.golpe, texto: IA.textoCruce(c, OBD.dtcText(c.codigo)) }); LS.set('eventos:' + key, e.slice(-20)); }
   UI.sig = ''; if (AI.cfg.auto) genResumen(false);
 }

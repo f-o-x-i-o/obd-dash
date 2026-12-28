@@ -781,16 +781,36 @@ const hlKey = (vin) => 'salud:' + (vin || 'sin-vin');
 const hlVin = () => (LS.get('demoOn', false) ? 'demo' : S.connected && !S.demo ? carKey() : LS.get('lastCar', null) || LS.get('salud:lastVin', null));
 const hlLoad = (vin) => LS.get(hlKey(vin), null) || SALUD.newState();
 // Al cerrar cada conexión: resumen del viaje y guardado. El simulador de conexión no cuenta.
-async function healthTrip(se) {
+async function healthTrip(se, tarde) {
   if (se.simulador) return;
   const rows = (await sessionRows(se.id)).filter((r) => typeof r.v === 'number').map((r) => ({ t: r.t, id: r.p, v: r.v }));
   const key = se.car || se.vin;
   if (!key || key === 'sin-vin') return; // sin auto elegido no se mezcla con nada
-  const st = hlLoad(key), tr = SALUD.addTrip(st, SALUD.toTable(rows), se.id);
+  const st = hlLoad(key), tab = SALUD.toTable(rows);
+  if (tarde ? SALUD.counted(st, se.id) || !SALUD.running(tab) : st.trips.some((x) => x.t === se.id)) return;
+  const tr = SALUD.addTrip(st, tab, se.id);
   if (!tr) return;
+  st.trips.sort((a, b) => a.t - b.t);
   LS.set(hlKey(key), st);
   HL.eval = null; tickAlerts();
 }
+// Si Android cierra la app antes de que se corte la conexión, endSession no corre: el viaje queda en Registros sin analizar.
+// Al abrir, y cada 5 minutos, se analizan esos viajes. Se espera a que lleven 5 minutos sin filas nuevas, por si otra ventana los está grabando.
+const QUIETO = 5 * 60000;
+let recuperando = false;
+async function recoverTrips() {
+  if (recuperando) return; recuperando = true;
+  try {
+    for (const se of (await sessions()).reverse()) {
+      const key = se.car || se.vin;
+      if (se.analizado || se.simulador || !key || key === 'sin-vin' || (DB.sess && DB.sess.id === se.id) || Date.now() - (se.fin ? Date.parse(se.fin) : se.id) < QUIETO) continue;
+      // Un viaje que ya está en la lista de viajes terminó bien y Salud ya lo miró
+      if (!LS.get('viajes:' + key, []).some((x) => x.t === se.id)) { await healthTrip(se, true); await tripDone(se); }
+      await tx('sessions', 'readwrite', (t) => t.objectStore('sessions').put(Object.assign({}, se, { analizado: true })));
+    }
+  } catch (e) {} finally { recuperando = false; }
+}
+setTimeout(recoverTrips, 1500); setInterval(recoverTrips, QUIETO);
 const hlState = () => HL.demo || hlLoad(hlVin());
 function hlSpark(r) {
   const x = r.serie; if (x.length < 2) return '';
@@ -800,11 +820,24 @@ function hlSpark(r) {
   const band = r.banda ? '<rect x="0" y="' + Y(hi0).toFixed(1) + '" width="' + W + '" height="' + Math.max(1, Y(lo0) - Y(hi0)).toFixed(1) + '" fill="currentColor" opacity=".12"/>' : '';
   return '<svg viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="none" aria-hidden="true">' + band + '<polyline fill="none" stroke="var(--acc)" stroke-width="2" points="' + x.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/></svg>';
 }
+// Cuánta información hay guardada de este auto. Crece mientras graba: así se ve que los viajes se están guardando.
+async function paintSaved() {
+  const el = $('#hlSaved'), car = hlVin(); el.hidden = !!HL.demo || !car || car === 'demo'; if (el.hidden) return;
+  try {
+    const l = (await sessions()).filter((x) => !x.simulador && (x.car || x.vin) === car && x.filas > 0), n = hlLoad(car).trips.length;
+    const min = Math.round(l.reduce((a, x) => a + (x.fin ? Date.parse(x.fin) - x.id : 0), 0) / 60000), datos = l.reduce((a, x) => a + x.filas, 0);
+    if (HL.demo || hlVin() !== car) return;
+    const h = Math.floor(min / 60);
+    el.innerHTML = '<b>Información guardada:</b> ' + REG.miles(datos) + (datos === 1 ? ' dato' : ' datos') + ' en ' + l.length + (l.length === 1 ? ' grabación' : ' grabaciones') + ' (' + (h ? h + ' h ' : '') + (min % 60) + ' min).<br><b>Viajes que cuentan:</b> ' + n + (n < 10 ? ' de los 10 que hacen falta como mínimo.' : '.') + (DB.sess && !DB.sess.simulador && DB.sess.car === car ? '<br>Grabando ahora: este viaje se suma al terminar.' : '');
+  } catch (e) { el.textContent = 'No puedo leer lo guardado: ' + e.message; }
+}
+setInterval(() => { if ($('#dHealth').open) paintSaved(); }, 2000);
 function paintHealth() {
+  paintSaved();
   const st = hlState(), ev = SALUD.evaluate(st), info = st.info || {};
   $('#hlCar').textContent = HL.demo
     ? 'Ejemplo simulado: 45 viajes inventados por el simulador para mostrar cómo funciona. No son datos de ningún auto y no se guardan.'
-    : (hlVin() ? carName(hlVin()) : 'Ningún auto elegido') + ' · viajes válidos analizados: ' + st.trips.length + '. Un viaje cuenta si dura 10 minutos o más.' + (S.connected && carKey() === 'sin-vin' ? ' Este viaje no se va a analizar hasta que elijas qué auto es.' : '');
+    : (hlVin() ? carName(hlVin()) : 'Ningún auto elegido') + '. Un viaje cuenta si dura 10 minutos o más.' + (S.connected && carKey() === 'sin-vin' ? ' Este viaje no se va a analizar hasta que elijas qué auto es.' : '');
   $('#hlCards').innerHTML = SALUD.KEYS.map((k) => {
     const r = ev[k];
     const det = r.detalle || (r.estado === 'normal' ? 'Dentro de lo habitual para este auto. Puede ver cambios de ' + String(r.ve).replace('.', ',') + ' ' + r.unit + ' o más.'
@@ -1124,5 +1157,5 @@ if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 // Sin pantalla de inicio propia: al abrir la app instalada, Android ya muestra una (ícono y nombre del manifest). Dos seguidas se veían como un doble splash.
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
+window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, recoverTrips, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
 }
