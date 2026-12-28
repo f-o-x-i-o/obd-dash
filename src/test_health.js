@@ -61,6 +61,7 @@ eq([SA.evaluate(st5).caudal.estado, SA.evaluate(st5).presion.estado], ['sin dato
 eq([SA.counted(st5, t0), SA.counted(st5, t0 + 1)], [true, false], 'reconoce un viaje ya contado');
 SA.addEvent(st5, { t: t0 + 100 }); eq([SA.counted(st5, t0), SA.counted(st5, t0 + 50), SA.counted(st5, t0 + 200)], [true, true, false], 'los viajes anteriores a un arreglo no vuelven a entrar');
 eq([SA.running(synthTrip(1)), SA.running(synthTrip(1).map((r) => Object.assign(r, { rpm: 0 })))], [true, false], 'sólo contacto puesto: no es un viaje');
+eq(SA.running(synthTrip(1).map((r) => (r.s > 300 && r.s < 2000 ? Object.assign(r, { rpm: null }) : r))), true, 'un hueco sin lecturas no cuenta como motor parado');
 
 // ---- Datos reales de autos sanos (opcional)
 const path = process.argv[2];
