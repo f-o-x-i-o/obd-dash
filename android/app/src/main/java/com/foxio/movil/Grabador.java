@@ -13,6 +13,10 @@ import org.json.*;
 public final class Grabador extends Service {
   private static final long SIN_ADAPTADOR = 30 * 60000L; // después se apaga; Android lo despierta cuando vuelve a aparecer
   private Thread hilo;
+  private static final long ATENTO = 15 * 60000L;        // recién conectado o recién estacionado: mira seguido, con el teléfono despierto
+  private final Object pulso = new Object();
+  private boolean toque;
+  private PowerManager.WakeLock despierto;
   private String cartel = "";
 
   static SharedPreferences prefs(Context c) { return c.getSharedPreferences("foxio", MODE_PRIVATE); }
@@ -28,6 +32,9 @@ public final class Grabador extends Service {
     nm.createNotificationChannel(new NotificationChannel("viaje", "Conexión con el auto", NotificationManager.IMPORTANCE_LOW));
     try { startForeground(1, aviso("Buscando el adaptador"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); }
     catch (RuntimeException e) { prefs(this).edit().putString("error", e.toString()).apply(); stopSelf(); return START_NOT_STICKY; }
+    if (despierto == null) { despierto = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "foxio:mirar");
+    despierto.setReferenceCounted(false); }
+    if (hilo != null) { despierto.acquire(20000); synchronized (pulso) { toque = true; pulso.notifyAll(); } }
     if (hilo == null) { hilo = new Thread(this::correr, "grabador"); hilo.start(); }
     return START_STICKY;
   }
@@ -46,8 +53,9 @@ public final class Grabador extends Service {
   };
 
   private void correr() {
-    long visto = SystemClock.elapsedRealtime(); double base = 99; long intento = 0;
+    long visto = SystemClock.elapsedRealtime(); double base = 99; long intento = -60000, activo = 0; boolean estaba = false;
     while (hilo == Thread.currentThread() && !Thread.currentThread().isInterrupted()) {
+      if (!Enlace.YO.conectado()) estaba = false;
       if (Enlace.YO.pantalla()) { visto = SystemClock.elapsedRealtime(); decir("Conectado con la app abierta"); sigue.dormir(1000); continue; }
       String mac = prefs(this).getString("mac", null);
       if (mac == null || !prefs(this).getBoolean("auto", true)) break;
@@ -58,16 +66,29 @@ public final class Grabador extends Service {
           sigue.dormir(5000); continue;
         }
       }
-      visto = SystemClock.elapsedRealtime();
+      visto = SystemClock.elapsedRealtime(); if (!estaba) { estaba = true; activo = visto; }
+      despierto.acquire(30000);
       // El adaptador está siempre alimentado. Con el auto parado sólo se le pregunta la tensión, que no molesta al auto.
       decir("Adaptador conectado, esperando el motor");
       double v = Viaje.volts(Enlace.YO.pedir("ATRV", 2000));
       if (v > 0) base = Math.min(base, v);
-      boolean marcha = v >= 13 || v > 0 && v - base >= 0.5 || v < 0 && visto - intento > 60000;
-      if (marcha && sigue.si()) { intento = visto; if (viaje(mac)) base = 99; }
-      for (int i = 0; i < 20 && sigue.si(); i++) sigue.dormir(1000);
+      boolean marcha = v < 0 || v >= 13 || v - base >= 0.5;
+      if (marcha && visto - intento > 60000 && sigue.si()) { if (viaje(mac)) { base = 99; activo = SystemClock.elapsedRealtime(); } intento = SystemClock.elapsedRealtime(); }
+      if (SystemClock.elapsedRealtime() - activo < ATENTO) for (int i = 0; i < 20 && sigue.si(); i++) sigue.dormir(1000);
+      else siesta();
     }
     if (hilo == Thread.currentThread()) { if (!Enlace.YO.pantalla()) Enlace.YO.cerrar(); hilo = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
+  }
+
+  /** Auto estacionado cerca hace rato: deja dormir al teléfono y pide una alarma en un minuto. Con el teléfono quieto Android puede demorarla varios. */
+  private void siesta() {
+    PendingIntent p = PendingIntent.getForegroundService(this, 1, new Intent(this, Grabador.class), PendingIntent.FLAG_IMMUTABLE);
+    synchronized (pulso) {
+      toque = false;
+      getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 60000, p);
+      if (despierto.isHeld()) despierto.release();
+      while (!toque && sigue.si()) try { pulso.wait(30000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+    }
   }
 
   private boolean viaje(String mac) {

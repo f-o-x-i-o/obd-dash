@@ -1,5 +1,6 @@
 package com.foxio.movil;
 
+import android.annotation.TargetApi;
 import android.companion.*;
 import android.content.Context;
 import android.os.Build;
@@ -9,7 +10,7 @@ import android.os.Build;
 public final class Presencia extends CompanionDeviceService {
   @Override public void onDeviceAppeared(String mac) { Grabador.arrancar(this); }
   @Override public void onDeviceAppeared(AssociationInfo a) { Grabador.arrancar(this); }
-  @Override public void onDevicePresenceEvent(DevicePresenceEvent e) {
+  @TargetApi(36) @Override public void onDevicePresenceEvent(DevicePresenceEvent e) {
     if (e.getEvent() == DevicePresenceEvent.EVENT_BLE_APPEARED || e.getEvent() == DevicePresenceEvent.EVENT_BT_CONNECTED) Grabador.arrancar(this);
   }
 
