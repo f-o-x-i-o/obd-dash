@@ -560,7 +560,7 @@ function paintCfg() {
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
   $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
 }
-function openCfg() { $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+function openCfg() { paintAuto(); $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
 $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
 function saveIa() {

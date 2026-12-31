@@ -536,6 +536,17 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 <dialog id="dCfg">
   <div class="dh"><h2>Ajustes</h2><button data-close>Cerrar</button></div>
   <div class="db">
+    <h3 style="margin-top:0">Conexión automática</h3>
+    <p class="note" id="auTxt"></p>
+    <div id="auPasos" hidden>
+      <ol class="note" style="padding-left:20px">
+        <li>Copiá esta dirección y abrila en una pestaña nueva de Chrome:<br><code style="overflow-wrap:anywhere;user-select:all">chrome://flags/#enable-web-bluetooth-new-permissions-backend</code></li>
+        <li>En la opción resaltada, elegí Enabled y tocá Relaunch.</li>
+        <li>Volvé a Foxio y conectá el adaptador a mano una última vez.</li>
+      </ol>
+      <div class="row"><button id="auCopiar">Copiar la dirección</button></div>
+      <p class="note">Es una opción experimental de Chrome: una actualización puede cambiarla.</p>
+    </div>
     <div class="form"><label class="chk"><input type="checkbox" id="demoOn"> Modo demostración</label></div>
     <p class="note">Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. Tus autos y sus datos no se tocan; al apagarlo, lo inventado se borra.</p>
     <div data-ia hidden>
@@ -586,8 +597,8 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   <div class="db">
     <p class="note">Cada conexión se graba sola como una sesión, con todos los datos leídos y su hora. Queda guardada en este navegador hasta que la borres.</p>
     <div class="form">
-      <label class="chk"><input type="checkbox" id="recAuto"> Buscar el adaptador y reconectar sola</label>
-      <label>Cada cuánto buscar<select id="recEvery"><option value="60">1 minuto</option><option value="300">5 minutos</option></select></label>
+      <label class="chk"><input type="checkbox" id="recAuto"> Conectar sola con el adaptador</label>
+      <label>Si no aparece, cada cuánto volver a buscar<select id="recEvery"><option value="60">1 minuto</option><option value="300">5 minutos</option></select></label>
       <label class="chk"><input type="checkbox" id="recGps"> Guardar también la posición GPS</label>
       <label class="chk"><input type="checkbox" id="recAcc"> Guardar también el acelerómetro y el giróscopo (10 lecturas por segundo)</label>
     </div>

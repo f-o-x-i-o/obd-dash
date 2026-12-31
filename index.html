@@ -536,6 +536,17 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
 <dialog id="dCfg">
   <div class="dh"><h2>Ajustes</h2><button data-close>Cerrar</button></div>
   <div class="db">
+    <h3 style="margin-top:0">Conexión automática</h3>
+    <p class="note" id="auTxt"></p>
+    <div id="auPasos" hidden>
+      <ol class="note" style="padding-left:20px">
+        <li>Copiá esta dirección y abrila en una pestaña nueva de Chrome:<br><code style="overflow-wrap:anywhere;user-select:all">chrome://flags/#enable-web-bluetooth-new-permissions-backend</code></li>
+        <li>En la opción resaltada, elegí Enabled y tocá Relaunch.</li>
+        <li>Volvé a Foxio y conectá el adaptador a mano una última vez.</li>
+      </ol>
+      <div class="row"><button id="auCopiar">Copiar la dirección</button></div>
+      <p class="note">Es una opción experimental de Chrome: una actualización puede cambiarla.</p>
+    </div>
     <div class="form"><label class="chk"><input type="checkbox" id="demoOn"> Modo demostración</label></div>
     <p class="note">Muestra la app como la ve alguien que ya la usa hace un año: un auto de ejemplo conectado (simulador) con viajes, mantenimiento y gastos inventados. Tus autos y sus datos no se tocan; al apagarlo, lo inventado se borra.</p>
     <div data-ia hidden>
@@ -586,8 +597,8 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
   <div class="db">
     <p class="note">Cada conexión se graba sola como una sesión, con todos los datos leídos y su hora. Queda guardada en este navegador hasta que la borres.</p>
     <div class="form">
-      <label class="chk"><input type="checkbox" id="recAuto"> Buscar el adaptador y reconectar sola</label>
-      <label>Cada cuánto buscar<select id="recEvery"><option value="60">1 minuto</option><option value="300">5 minutos</option></select></label>
+      <label class="chk"><input type="checkbox" id="recAuto"> Conectar sola con el adaptador</label>
+      <label>Si no aparece, cada cuánto volver a buscar<select id="recEvery"><option value="60">1 minuto</option><option value="300">5 minutos</option></select></label>
       <label class="chk"><input type="checkbox" id="recGps"> Guardar también la posición GPS</label>
       <label class="chk"><input type="checkbox" id="recAcc"> Guardar también el acelerómetro y el giróscopo (10 lecturas por segundo)</label>
     </div>
@@ -1862,7 +1873,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '28/12 19:05';
+const APP_VERSION = '31/12 17:34';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -1924,7 +1935,8 @@ async function bleTransport(all, known) {
     }
   };
   t.close = () => { t.onDrop = null; try { dev.gatt.disconnect(); } catch (e) {} };
-  await t.open();
+  // Si falla a mitad de camino hay que soltarlo: un adaptador tomado deja de anunciarse y no se lo vuelve a encontrar
+  try { await t.open(); } catch (e) { t.close(); throw e; }
   return t;
 }
 function fakeTransport() {
@@ -2584,9 +2596,9 @@ async function deleteSession(id) {
 function exportCSV() { if (DB.sess) exportSession(DB.sess.id); else openLogs(); }
 async function openLogs() {
   $('#recAuto').checked = REC.auto; $('#recEvery').value = String(REC.every); $('#recGps').checked = REC.gps; $('#recAcc').checked = REC.acc;
-  $('#recCap').textContent = navigator.bluetooth && navigator.bluetooth.getDevices
-    ? 'Este Chrome recuerda adaptadores: la reconexión automática funciona mientras la página esté abierta.'
-    : 'Este Chrome no recuerda adaptadores, así que no puede reconectarse solo. Se activa en chrome://flags con la opción "Use the new permissions backend for Web Bluetooth" (experimental).';
+  $('#recCap').textContent = recuerda()
+    ? 'Este Chrome recuerda adaptadores: la conexión automática funciona mientras la app esté abierta y a la vista.'
+    : 'Este Chrome todavía no recuerda adaptadores. En Ajustes, "Conexión automática", está cómo activarlo.';
   $('#dLogs').showModal();
   await paintLogs();
 }
@@ -2615,20 +2627,61 @@ function saveRec() {
   REC.auto = $('#recAuto').checked; REC.every = +$('#recEvery').value; REC.gps = $('#recGps').checked; REC.acc = $('#recAcc').checked;
   LS.set('rec', REC);
   if (DB.sess) { REC.gps ? startGps() : stopGps(); REC.acc ? startAcc() : stopAcc(); }
-  if (REC.auto) S.manualOff = false;
+  if (REC.auto) { S.manualOff = false; AU.t = 0; AU.n = 0; }
 }
-// Reconexión automática
-let lastAuto = 0;
-setInterval(async () => {
-  if (!REC.auto || S.manualOff || S.connected || S.connecting || S.t || !navigator.bluetooth || !navigator.bluetooth.getDevices) return;
-  if (Date.now() - lastAuto < REC.every * 1000) return;
-  lastAuto = Date.now();
+// Conexión automática: con la app a la vista, busca los adaptadores que ya se eligieron una vez y conecta sin tocar nada.
+// Chrome sólo los recuerda si tiene activada la opción FLAG (al 31/12/2026 viene apagada).
+const FLAG = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
+const recuerda = () => !!(navigator.bluetooth && navigator.bluetooth.getDevices);
+const AU = { busy: false, stop: null, t: 0, n: 0, fallo: null };
+// Después de reabrir Chrome, gatt.connect() falla ("no longer in range") hasta que el adaptador se ve en el aire:
+// por eso primero se escuchan sus anuncios. Si hay varios adaptadores, espera un poco más y prefiere el último usado,
+// salvo que sea el que acaba de fallar (dos autos en el mismo garage).
+function verCerca(devs, ms, signal) {
+  return new Promise((res) => {
+    const vistos = new Set(), offs = []; let timer = null;
+    const fin = () => { clearTimeout(timer); offs.forEach((f) => f()); signal.removeEventListener('abort', fin); res(vistos); };
+    for (const d of devs) {
+      const ac = new AbortController();
+      const on = () => { if (!vistos.size) { clearTimeout(timer); timer = setTimeout(fin, devs.length > 1 ? 1500 : 0); } vistos.add(d); };
+      d.addEventListener('advertisementreceived', on);
+      offs.push(() => { d.removeEventListener('advertisementreceived', on); ac.abort(); });
+      d.watchAdvertisements({ signal: ac.signal }).catch(() => {});
+    }
+    timer = setTimeout(fin, ms); signal.addEventListener('abort', fin);
+  });
+}
+async function autoConnect() {
+  if (!REC.auto || S.manualOff || S.connected || S.connecting || S.t || AU.busy || !recuerda()) return;
+  // Los primeros intentos son seguidos (subirse al auto y después dar contacto); si no aparece, al ritmo elegido en Registros.
+  if (Date.now() - AU.t < (AU.n < 12 ? 10 : REC.every) * 1000) return;
+  AU.busy = true; const ac = AU.stop = new AbortController();
   try {
     const devs = await navigator.bluetooth.getDevices();
-    const d = devs.find((x) => x.id === LS.get('lastDevId', '')) || devs[0];
-    if (d) connect(false, false, d);
-  } catch (e) {}
-}, 5000);
+    const orden = (l) => [...l].sort((a, b) => (a.id === AU.fallo) - (b.id === AU.fallo) || (b.id === LS.get('lastDevId', '')) - (a.id === LS.get('lastDevId', '')));
+    let d = orden(devs)[0];
+    if (d && d.watchAdvertisements && document.visibilityState === 'visible') {
+      setStatus('Buscando ' + (devs.length > 1 ? 'tus adaptadores' : d.name || 'el adaptador') + '…');
+      const v = await verCerca(devs, 15000, ac.signal);
+      if (v.size) d = orden(v)[0];
+      else if (!ac.signal.aborted) setStatus('No encuentro el adaptador cerca. Lo sigo buscando mientras la app esté abierta.', 'warn');
+    }
+    if (d && !ac.signal.aborted && !S.connecting && !S.connected) { await connect(false, false, d); AU.fallo = S.connected ? null : d.id; }
+  } catch (e) {} finally { AU.busy = false; AU.t = Date.now(); AU.n = S.connected ? 0 : AU.n + 1; }
+}
+setInterval(autoConnect, 2000); setTimeout(autoConnect, 300);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { AU.t = 0; AU.n = 0; autoConnect(); } else if (AU.stop) AU.stop.abort(); // Chrome corta la búsqueda con la app oculta
+});
+function paintAuto() {
+  const si = recuerda();
+  $('#auTxt').textContent = !navigator.bluetooth ? 'Este navegador no puede usar el adaptador.'
+    : !si ? 'Falta un paso, una sola vez: este Chrome todavía no recuerda el adaptador.'
+      : !REC.auto ? 'Está apagada. Se prende en Bajo el capó, Registros.'
+        : 'Lista. Cuando abrís la app, se conecta sola con el adaptador que ya elegiste.';
+  $('#auPasos').hidden = si || !navigator.bluetooth;
+}
+$('#auCopiar').onclick = async () => { try { await navigator.clipboard.writeText(FLAG); $('#auCopiar').textContent = 'Copiada'; } catch (e) { $('#auCopiar').textContent = 'Mantené apretada la dirección para copiarla'; } };
 
 // ---------- Salud del auto: avisos de cambio respecto del propio auto (cálculo en src/health.js) ----------
 const HL = { demo: null, eval: null, evalT: 0 };
@@ -3549,7 +3602,7 @@ function paintCfg() {
   $('#shOn').checked = SH.on; $('#shOpts').hidden = !SH.on; $('#shViajes').checked = SH.viajes; $('#shReg').checked = SH.registro; $('#shOp').checked = SH.opiniones;
   $('#shSend').textContent = AI.cfg.url && AI.cfg.codigo ? 'Enviar ahora' : 'Descargar el paquete';
 }
-function openCfg() { $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
+function openCfg() { paintAuto(); $$('#dCfg [data-ia]').forEach((e) => (e.hidden = !CON_IA));  $('#iaMsg').textContent = ''; $('#shMsg').textContent = ''; $('#iaPre').hidden = true; $('#shPre').hidden = true; paintCfg(); if (!$('#dCfg').open) $('#dCfg').showModal(); }
 $('#bCfg').onclick = openCfg;
 $$('[name=iaModo]').forEach((r) => (r.onchange = () => { $('#iaSrv').hidden = r.value !== 'servidor'; $('#iaKey').hidden = r.value !== 'clave'; }));
 function saveIa() {
@@ -3656,8 +3709,9 @@ setView('home');
 
 
 // ---------- Eventos ----------
-$('#bConn').onclick = () => { S.manualOff = false; connect(false, false); };
-$('#bAll').onclick = () => connect(false, true);
+// Un toque manual corta la búsqueda automática
+$('#bConn').onclick = () => { S.manualOff = false; if (AU.stop) AU.stop.abort(); connect(false, false); };
+$('#bAll').onclick = () => { S.manualOff = false; if (AU.stop) AU.stop.abort(); connect(false, true); };
 $('#bDemo').onclick = () => connect(true);
 $('#bDisc').onclick = disconnect;
 $('#bCodes').onclick = showCodes;

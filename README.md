@@ -6,7 +6,7 @@ Tablero OBD2 en vivo que corre en el navegador (Chrome para Android o de computa
 - Consulta agrupando hasta 6 PIDs por pedido en autos CAN.
 - Lee códigos de falla guardados, pendientes y permanentes, y la foto de la falla (modo 02). No borra códigos.
 - Graba cada conexión en el teléfono (IndexedDB), con GPS y acelerómetro opcionales, y exporta a CSV.
-- Se reconecta sola cada 1 o 5 minutos si Chrome recuerda el adaptador (`navigator.bluetooth.getDevices`).
+- Al abrirla se conecta sola con el adaptador ya elegido, si Chrome lo recuerda (`navigator.bluetooth.getDevices`). Requiere activar una vez `chrome://flags/#enable-web-bluetooth-new-permissions-backend` y elegir el adaptador una vez más; los pasos están en Ajustes. Con la app cerrada u oculta no conecta: Chrome no lo permite.
 - Puente con Claude: un buzón en un issue del repo privado `obd-bridge`. Operaciones nuevas: `registro` e `inicio`.
 - Vista de osciloscopio a pantalla completa para cada dato, con base de tiempo, amplitud, posición, pausa y cursor.
 - Alertas arriba de todo: testigo de motor, códigos guardados y pendientes con su texto, y alarmas por umbral configurables.
