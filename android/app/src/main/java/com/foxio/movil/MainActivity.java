@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
   private WebView web;
   private ValueCallback<Uri[]> archivo;
   private boolean todos;
+  private static long caida = -60000;
   private final ExecutorService ble = Executors.newSingleThreadExecutor();
 
   @SuppressLint("SetJavaScriptEnabled")
@@ -42,6 +43,12 @@ public final class MainActivity extends Activity {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
         if (HOST.equals(r.getUrl().getHost())) return false;
         try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException e) { /* sin app para ese enlace */ }
+        return true;
+      }
+      // Si Android mata la parte que dibuja la página, se vuelve a abrir la pantalla: sin esto se cae la app entera, con el viaje que esté grabando
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+        long t = SystemClock.elapsedRealtime(); boolean seguido = t - caida < 60000; caida = t;
+        if (v == web && !isFinishing()) { if (seguido) finish(); else recreate(); } // dos veces en un minuto: no insistir
         return true;
       }
     });

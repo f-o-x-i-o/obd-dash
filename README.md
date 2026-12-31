@@ -86,3 +86,13 @@ Cuando un número cambia o queda fuera de rango, aparece arriba de todo junto a 
 **Simulador.** En la pantalla Salud del auto, los botones Auto sano, Fuga de admisión y Termostato abierto generan 45 viajes de ejemplo que pasan por el mismo cálculo. No son datos de ningún auto y no se guardan.
 
 **Umbrales de esta versión.** Regla: el valor del viaje contra la mediana de los 20 viajes previos, dividido por el ruido propio del auto (MAD); aviso si supera k en 3 de los últimos 5. k = 2,5 mezcla, 2,0 temperatura, 3,5 presión, 2,7 caudal. Límites absolutos: régimen por debajo de 82 °C en viajes de 30 minutos o más; referencia de mezcla fuera de −7,6 a +11,0 puntos. El origen de cada cifra está en el informe ODBPred.
+
+## App nativa de Android (de prueba)
+
+En `android/`. Muestra la misma `index.html` y agrega lo que Chrome no permite: Android la despierta cuando el adaptador aparece cerca (CompanionDeviceManager), y un servicio con aviso permanente se conecta, espera a que el motor cargue la batería y graba el viaje en crudo, sin abrir la app. Al abrirla, `src/nat.js` convierte lo grabado con el mismo código de siempre. Requiere Android 12 o más nuevo.
+
+- Compilar: `cd android && gradle assembleRelease` (JDK 17 o más, Android SDK 36, Gradle 8.13 o más). Para actualizar una instalación hay que firmar siempre con la misma clave (`FOXIO_KEYSTORE`, `FOXIO_KEYPASS`); la clave no va al repo.
+- Probar: `node src/test_nativa.js` corre el grabador Java contra el auto simulado. En un emulador de Android 13 se comprobó que, con la app cerrada, la aparición del adaptador arranca el servicio.
+- **Sin validar:** conexión con un ELM327 real desde la app nativa, la pantalla dentro de Android (el emulador disponible no podía mostrar ninguna página), consumo de batería y comportamiento con el ahorro de energía de cada marca.
+- En segundo plano no graba posición, acelerómetro, datos propios (modo 22) ni códigos de falla.
+- "Copia de mis datos", en Ajustes, pasa lo guardado en Chrome a la app.
