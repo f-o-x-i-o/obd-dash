@@ -34,6 +34,7 @@ const VGATE = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
 const SVCS = [0xfff0, 0xffe0, 0x18f0, VGATE];
 const NAMES = ['OBD', 'V-LINK', 'vLinker', 'IOS-Vlink', 'Android-Vlink', 'VEEPEAK', 'OBDII', 'ELM', 'KONNWEI', 'Carista'];
 async function bleTransport(all, known) {
+  if (NAT) return natTransport(all, known);
   if (!navigator.bluetooth) throw new Error('Este navegador no tiene Web Bluetooth. Usá Chrome en Android o en la computadora.');
   const opts = all ? { acceptAllDevices: true, optionalServices: SVCS }
     : { filters: [...SVCS.map((s) => ({ services: [s] })), ...NAMES.map((n) => ({ namePrefix: n }))], optionalServices: SVCS };
@@ -122,6 +123,7 @@ async function connect(demo, all, known) {
     S.connected = true; S.lastData = Date.now();
     buildGrid();
     if (t.dev) LS.set('lastDevId', t.dev.id);
+    if (NAT && !demo) NAT.plan(JSON.stringify(natPlan()));
     await startSession();
     if (S.askCar) openCars(true);
     keepAwake();
@@ -716,12 +718,8 @@ async function exportSession(id) {
     const nm = r.p === 'GPS' ? 'GPS: latitud longitud km/h precisión_m' : r.p === 'ACC' ? 'Acelerómetro: ax ay az con gravedad (m/s²), ax ay az sin gravedad (m/s²), rotación alfa beta gama (°/s)' : e ? e.n : '';
     out.push([new Date(r.t).toISOString(), r.t, r.p, '"' + nm + '"', typeof r.v === 'number' ? r.v : '"' + String(r.v).replace(/"/g, "'") + '"', e ? e.u : '', r.raw].join(','));
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' }));
   const d = new Date(se.id);
-  a.download = 'obd-' + (se.vin || (se.simulador ? 'simulador' : 'auto')) + '-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  bajar('obd-' + (se.vin || (se.simulador ? 'simulador' : 'auto')) + '-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.csv', out.join('\n'), 'text/csv');
 }
 async function deleteSession(id) {
   const rows = await tx('rows', 'readonly', (t) => t.objectStore('rows').index('s').getAllKeys(IDBKeyRange.only(id))).then((r) => r.result || []);
@@ -730,7 +728,7 @@ async function deleteSession(id) {
 function exportCSV() { if (DB.sess) exportSession(DB.sess.id); else openLogs(); }
 async function openLogs() {
   $('#recAuto').checked = REC.auto; $('#recEvery').value = String(REC.every); $('#recGps').checked = REC.gps; $('#recAcc').checked = REC.acc;
-  $('#recCap').textContent = recuerda()
+  $('#recCap').textContent = NAT ? 'Foxio también graba con la app cerrada o la pantalla apagada. En ese caso no guarda la posición, el acelerómetro ni los datos propios.' : recuerda()
     ? 'Este Chrome recuerda adaptadores: la conexión automática funciona mientras la app esté abierta y a la vista.'
     : 'Este Chrome todavía no recuerda adaptadores. En Ajustes, "Conexión automática", está cómo activarlo.';
   $('#dLogs').showModal();
@@ -759,14 +757,14 @@ $('#logList').addEventListener('click', async (ev) => {
 });
 function saveRec() {
   REC.auto = $('#recAuto').checked; REC.every = +$('#recEvery').value; REC.gps = $('#recGps').checked; REC.acc = $('#recAcc').checked;
-  LS.set('rec', REC);
+  LS.set('rec', REC); if (NAT) NAT.auto(REC.auto);
   if (DB.sess) { REC.gps ? startGps() : stopGps(); REC.acc ? startAcc() : stopAcc(); }
   if (REC.auto) { S.manualOff = false; AU.t = 0; AU.n = 0; }
 }
 // Conexión automática: con la app a la vista, busca los adaptadores que ya se eligieron una vez y conecta sin tocar nada.
 // Chrome sólo los recuerda si tiene activada la opción FLAG (al 31/12/2026 viene apagada).
 const FLAG = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
-const recuerda = () => !!(navigator.bluetooth && navigator.bluetooth.getDevices);
+const recuerda = () => !!NAT || !!(navigator.bluetooth && navigator.bluetooth.getDevices);
 const AU = { busy: false, stop: null, t: 0, n: 0, fallo: null };
 // Después de reabrir Chrome, gatt.connect() falla ("no longer in range") hasta que el adaptador se ve en el aire:
 // por eso primero se escuchan sus anuncios. Si hay varios adaptadores, espera un poco más y prefiere el último usado,
@@ -791,6 +789,7 @@ async function autoConnect() {
   if (Date.now() - AU.t < (AU.n < 12 ? 10 : REC.every) * 1000) return;
   AU.busy = true; const ac = AU.stop = new AbortController();
   try {
+    if (NAT) { const d = natAdaptador(); if (d && document.visibilityState === 'visible') await connect(false, false, d); return; }
     const devs = await navigator.bluetooth.getDevices();
     const orden = (l) => [...l].sort((a, b) => (a.id === AU.fallo) - (b.id === AU.fallo) || (b.id === LS.get('lastDevId', '')) - (a.id === LS.get('lastDevId', '')));
     let d = orden(devs)[0];
@@ -809,7 +808,8 @@ document.addEventListener('visibilitychange', () => {
 });
 function paintAuto() {
   const si = recuerda();
-  $('#auTxt').textContent = !navigator.bluetooth ? 'Este navegador no puede usar el adaptador.'
+  $('#auTxt').textContent = NAT ? (!natAdaptador() ? 'Elegí el adaptador una vez, en Bajo el capó. Después Foxio se conecta y graba sola, aunque no abras la app.' : REC.auto ? 'Lista. Foxio se conecta y graba sola, aunque no abras la app.' : 'Está apagada. Se prende en Bajo el capó, Registros.')
+    : !navigator.bluetooth ? 'Este navegador no puede usar el adaptador.'
     : !si ? 'Falta un paso, una sola vez: este Chrome todavía no recuerda el adaptador.'
       : !REC.auto ? 'Está apagada. Se prende en Bajo el capó, Registros.'
         : 'Lista. Cuando abrís la app, se conecta sola con el adaptador que ya elegiste.';
@@ -849,7 +849,7 @@ async function healthTrip(se, tarde) {
 const QUIETO = 5 * 60000, ANALISIS = 2;
 let recuperando = false;
 async function recoverTrips() {
-  if (recuperando) return; recuperando = true;
+  if (recuperando || NQ.imp) return; recuperando = true;
   try {
     for (const se of (await sessions()).reverse()) {
       const key = se.car || se.vin;
@@ -924,10 +924,7 @@ $('#hlEvAdd').onclick = () => {
   paintHealth();
 };
 $('#hlExport').onclick = () => {
-  const st = hlState(), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Móvil', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
-  a.download = 'salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  bajar('salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json', JSON.stringify({ app: 'Foxio Móvil', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: hlState() }, null, 1), 'application/json');
 };
 $('#hlDemo').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-hldemo]'); if (!b) return;
@@ -1175,6 +1172,7 @@ function saveBridge() {
 }
 
 /*HOME*/
+/*NAT*/
 
 // ---------- Eventos ----------
 // Un toque manual corta la búsqueda automática
@@ -1188,7 +1186,7 @@ $('#bLogs').onclick = openLogs;
 ['#recAuto', '#recEvery', '#recGps', '#recAcc'].forEach((id) => ($(id).onchange = saveRec));
 $('#bBridge').onclick = openBridge;
 $('#bCar').onclick = () => { paintCar(); $('#cpMsg').textContent = ''; $('#dCar').showModal(); };
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NAT && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#bInstall').hidden = false; });
 window.addEventListener('appinstalled', () => { $('#bInstall').hidden = true; });
@@ -1208,9 +1206,9 @@ $$('dialog [data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').
 $('#brSave').onclick = saveBridge;
 $('#brForget').onclick = () => { BR.token = ''; LS.set('bridge:tok', ''); BR.cfg.on = false; LS.set('bridge', BR.cfg); openBridge(); };
 
-if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá Chrome en Android o en la computadora. El simulador funciona igual.', 'warn');
+if (!NAT && !navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá Chrome en Android o en la computadora. El simulador funciona igual.', 'warn');
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 // Sin pantalla de inicio propia: al abrir la app instalada, Android ya muestra una (ícono y nombre del manifest). Dos seguidas se veían como un doble splash.
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, recoverTrips, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
+window.__obd = { natImportar, copiaCrear, copiaCargar, S, BR, OBD, runOp, SC, SALUD, HL, recoverTrips, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
 }

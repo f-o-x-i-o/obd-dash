@@ -567,6 +567,12 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
     <p class="note"><b>Qué no está validado.</b> La lectura de tickets y tableros por foto depende de la foto y del formato de cada comercio: por eso siempre te muestra lo que entendió antes de guardar. Los textos de la IA pasan una revisión automática que descarta plazos de falla y frases como "está sano", pero pueden tener errores.</p>
     </div>
 
+    <h3>Copia de mis datos</h3>
+    <p class="note">Un archivo con tus autos, registros, fotos y grabaciones, para pasarlos a otro teléfono o a la app de Android. Incluye el VIN y, si la guardás, la posición: no lo compartas.</p>
+    <div class="row"><button id="cpGuardar">Guardar copia</button><button class="ghost" id="cpCargar">Cargar copia</button></div>
+    <input type="file" id="cpArch" accept=".json,application/json" hidden>
+    <p class="note" id="cpDatos" role="status"></p>
+
     <h3>Ayudar a mejorar la app</h3>
     <p class="note">Hoy los métodos de la app se calibraron con datos públicos, que no alcanzan para medir con cuánta anticipación avisa. Si compartís los datos de tu auto (no los tuyos), se puede medir y mejorar. Es opcional, está apagado y lo podés retirar cuando quieras; la app funciona igual.</p>
     <div class="form">

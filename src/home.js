@@ -309,7 +309,7 @@ $('#amOk').onclick = () => { carSet('amano', { tel: $('#amTel').value.trim().sli
 $('#amNo').onclick = () => finTemas();
 function finTemas() { if ($('#dTemas').open) $('#dTemas').close(); repintar(); toast(temasEf().length ? 'Listo. Te aviso sólo de lo que elegiste.' : 'Listo. No sigo nada por ahora: lo cambiás cuando quieras.'); }
 $('#rgList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-edit]'); if (b) openRec(recsOf().find((r) => r.id === b.dataset.edit), { edit: true }); });
-$('#rgCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + REG.toCSV(recsOf())], { type: 'text/csv' })); a.download = 'registro-' + (curCar() || 'auto') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+$('#rgCsv').onclick = () => { bajar('registro-' + (curCar() || 'auto') + '.csv', '\ufeff' + REG.toCSV(recsOf()), 'text/csv'); };
 
 // Fotos: se guarda una copia reducida en el teléfono (IndexedDB)
 const fotoPut = (id, blob) => tx('fotos', 'readwrite', (t) => t.objectStore('fotos').put({ id, blob }));
@@ -593,7 +593,7 @@ const saveSh = () => { SH.on = $('#shOn').checked; SH.viajes = $('#shViajes').ch
 $('#shVer').onclick = () => { const p = $('#shPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(paquete(), null, 1) || 'Elegí un auto primero.'; };
 $('#shSend').onclick = async () => {
   const p = paquete(); if (!p) { $('#shMsg').textContent = 'Elegí un auto primero.'; return; }
-  if (!(AI.cfg.url && AI.cfg.codigo)) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })); a.download = 'foxio-datos-' + p.anon.slice(0, 6) + '.json'; document.body.appendChild(a); a.click(); a.remove(); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
+  if (!(AI.cfg.url && AI.cfg.codigo)) { bajar('foxio-datos-' + p.anon.slice(0, 6) + '.json', JSON.stringify(p, null, 1), 'application/json'); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
   $('#shMsg').textContent = 'Enviando…';
   try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AI.cfg.codigo }, body: JSON.stringify(p) }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Enviado. Gracias.' : 'No se pudo enviar: ' + (j.error || r.status); if (r.ok) { SH.ultimo = Date.now(); LS.set('compartir', SH); } }
   catch (e) { $('#shMsg').textContent = 'No se pudo enviar: sin conexión con el servidor.'; }
@@ -649,7 +649,7 @@ $('#hmFoot').addEventListener('change', (ev) => { if (ev.target.id === 'hmDemo')
 // No recarga con un adaptador real conectado ni con una ventana abierta, para no cortar un viaje ni perder lo que se está cargando.
 let updT = 0;
 async function checkUpdate() {
-  if (location.protocol !== 'https:' || Date.now() - updT < 60000 || !navigator.onLine) return; updT = Date.now();
+  if (NAT || location.protocol !== 'https:' || Date.now() - updT < 60000 || !navigator.onLine) return; updT = Date.now();
   try {
     const m = (await (await fetch('./index.html?v=' + Date.now(), { cache: 'no-store' })).text()).match(/const APP_VERSION = '([^']+)'/);
     if (!m || m[1] === APP_VERSION) return;

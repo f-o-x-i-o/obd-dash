@@ -1,0 +1,8 @@
+<resources>
+  <style name="Foxio" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fondo</item>
+    <item name="android:statusBarColor">@color/fondo</item>
+    <item name="android:navigationBarColor">@color/fondo</item>
+  </style>
+  <color name="fondo">#0f1316</color>
+</resources>

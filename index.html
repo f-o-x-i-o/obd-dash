@@ -567,6 +567,12 @@ pre.log{background:var(--bg);border-radius:10px;padding:10px;font-size:13px;whit
     <p class="note"><b>Qué no está validado.</b> La lectura de tickets y tableros por foto depende de la foto y del formato de cada comercio: por eso siempre te muestra lo que entendió antes de guardar. Los textos de la IA pasan una revisión automática que descarta plazos de falla y frases como "está sano", pero pueden tener errores.</p>
     </div>
 
+    <h3>Copia de mis datos</h3>
+    <p class="note">Un archivo con tus autos, registros, fotos y grabaciones, para pasarlos a otro teléfono o a la app de Android. Incluye el VIN y, si la guardás, la posición: no lo compartas.</p>
+    <div class="row"><button id="cpGuardar">Guardar copia</button><button class="ghost" id="cpCargar">Cargar copia</button></div>
+    <input type="file" id="cpArch" accept=".json,application/json" hidden>
+    <p class="note" id="cpDatos" role="status"></p>
+
     <h3>Ayudar a mejorar la app</h3>
     <p class="note">Hoy los métodos de la app se calibraron con datos públicos, que no alcanzan para medir con cuánta anticipación avisa. Si compartís los datos de tu auto (no los tuyos), se puede medir y mejorar. Es opcional, está apagado y lo podés retirar cuando quieras; la app funciona igual.</p>
     <div class="form">
@@ -1873,7 +1879,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const APP_VERSION = '31/12 17:34';
+const APP_VERSION = '31/12 17:50';
 const H = OBD.H;
 const ID = (p) => (OBD.byPid.get(p) || {}).id || H(p);
 const fmt = (v, u) => {
@@ -1900,6 +1906,7 @@ const VGATE = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
 const SVCS = [0xfff0, 0xffe0, 0x18f0, VGATE];
 const NAMES = ['OBD', 'V-LINK', 'vLinker', 'IOS-Vlink', 'Android-Vlink', 'VEEPEAK', 'OBDII', 'ELM', 'KONNWEI', 'Carista'];
 async function bleTransport(all, known) {
+  if (NAT) return natTransport(all, known);
   if (!navigator.bluetooth) throw new Error('Este navegador no tiene Web Bluetooth. Usá Chrome en Android o en la computadora.');
   const opts = all ? { acceptAllDevices: true, optionalServices: SVCS }
     : { filters: [...SVCS.map((s) => ({ services: [s] })), ...NAMES.map((n) => ({ namePrefix: n }))], optionalServices: SVCS };
@@ -1988,6 +1995,7 @@ async function connect(demo, all, known) {
     S.connected = true; S.lastData = Date.now();
     buildGrid();
     if (t.dev) LS.set('lastDevId', t.dev.id);
+    if (NAT && !demo) NAT.plan(JSON.stringify(natPlan()));
     await startSession();
     if (S.askCar) openCars(true);
     keepAwake();
@@ -2582,12 +2590,8 @@ async function exportSession(id) {
     const nm = r.p === 'GPS' ? 'GPS: latitud longitud km/h precisión_m' : r.p === 'ACC' ? 'Acelerómetro: ax ay az con gravedad (m/s²), ax ay az sin gravedad (m/s²), rotación alfa beta gama (°/s)' : e ? e.n : '';
     out.push([new Date(r.t).toISOString(), r.t, r.p, '"' + nm + '"', typeof r.v === 'number' ? r.v : '"' + String(r.v).replace(/"/g, "'") + '"', e ? e.u : '', r.raw].join(','));
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([out.join('\n')], { type: 'text/csv' }));
   const d = new Date(se.id);
-  a.download = 'obd-' + (se.vin || (se.simulador ? 'simulador' : 'auto')) + '-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  bajar('obd-' + (se.vin || (se.simulador ? 'simulador' : 'auto')) + '-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + '.csv', out.join('\n'), 'text/csv');
 }
 async function deleteSession(id) {
   const rows = await tx('rows', 'readonly', (t) => t.objectStore('rows').index('s').getAllKeys(IDBKeyRange.only(id))).then((r) => r.result || []);
@@ -2596,7 +2600,7 @@ async function deleteSession(id) {
 function exportCSV() { if (DB.sess) exportSession(DB.sess.id); else openLogs(); }
 async function openLogs() {
   $('#recAuto').checked = REC.auto; $('#recEvery').value = String(REC.every); $('#recGps').checked = REC.gps; $('#recAcc').checked = REC.acc;
-  $('#recCap').textContent = recuerda()
+  $('#recCap').textContent = NAT ? 'Foxio también graba con la app cerrada o la pantalla apagada. En ese caso no guarda la posición, el acelerómetro ni los datos propios.' : recuerda()
     ? 'Este Chrome recuerda adaptadores: la conexión automática funciona mientras la app esté abierta y a la vista.'
     : 'Este Chrome todavía no recuerda adaptadores. En Ajustes, "Conexión automática", está cómo activarlo.';
   $('#dLogs').showModal();
@@ -2625,14 +2629,14 @@ $('#logList').addEventListener('click', async (ev) => {
 });
 function saveRec() {
   REC.auto = $('#recAuto').checked; REC.every = +$('#recEvery').value; REC.gps = $('#recGps').checked; REC.acc = $('#recAcc').checked;
-  LS.set('rec', REC);
+  LS.set('rec', REC); if (NAT) NAT.auto(REC.auto);
   if (DB.sess) { REC.gps ? startGps() : stopGps(); REC.acc ? startAcc() : stopAcc(); }
   if (REC.auto) { S.manualOff = false; AU.t = 0; AU.n = 0; }
 }
 // Conexión automática: con la app a la vista, busca los adaptadores que ya se eligieron una vez y conecta sin tocar nada.
 // Chrome sólo los recuerda si tiene activada la opción FLAG (al 31/12/2026 viene apagada).
 const FLAG = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
-const recuerda = () => !!(navigator.bluetooth && navigator.bluetooth.getDevices);
+const recuerda = () => !!NAT || !!(navigator.bluetooth && navigator.bluetooth.getDevices);
 const AU = { busy: false, stop: null, t: 0, n: 0, fallo: null };
 // Después de reabrir Chrome, gatt.connect() falla ("no longer in range") hasta que el adaptador se ve en el aire:
 // por eso primero se escuchan sus anuncios. Si hay varios adaptadores, espera un poco más y prefiere el último usado,
@@ -2657,6 +2661,7 @@ async function autoConnect() {
   if (Date.now() - AU.t < (AU.n < 12 ? 10 : REC.every) * 1000) return;
   AU.busy = true; const ac = AU.stop = new AbortController();
   try {
+    if (NAT) { const d = natAdaptador(); if (d && document.visibilityState === 'visible') await connect(false, false, d); return; }
     const devs = await navigator.bluetooth.getDevices();
     const orden = (l) => [...l].sort((a, b) => (a.id === AU.fallo) - (b.id === AU.fallo) || (b.id === LS.get('lastDevId', '')) - (a.id === LS.get('lastDevId', '')));
     let d = orden(devs)[0];
@@ -2675,7 +2680,8 @@ document.addEventListener('visibilitychange', () => {
 });
 function paintAuto() {
   const si = recuerda();
-  $('#auTxt').textContent = !navigator.bluetooth ? 'Este navegador no puede usar el adaptador.'
+  $('#auTxt').textContent = NAT ? (!natAdaptador() ? 'Elegí el adaptador una vez, en Bajo el capó. Después Foxio se conecta y graba sola, aunque no abras la app.' : REC.auto ? 'Lista. Foxio se conecta y graba sola, aunque no abras la app.' : 'Está apagada. Se prende en Bajo el capó, Registros.')
+    : !navigator.bluetooth ? 'Este navegador no puede usar el adaptador.'
     : !si ? 'Falta un paso, una sola vez: este Chrome todavía no recuerda el adaptador.'
       : !REC.auto ? 'Está apagada. Se prende en Bajo el capó, Registros.'
         : 'Lista. Cuando abrís la app, se conecta sola con el adaptador que ya elegiste.';
@@ -2715,7 +2721,7 @@ async function healthTrip(se, tarde) {
 const QUIETO = 5 * 60000, ANALISIS = 2;
 let recuperando = false;
 async function recoverTrips() {
-  if (recuperando) return; recuperando = true;
+  if (recuperando || NQ.imp) return; recuperando = true;
   try {
     for (const se of (await sessions()).reverse()) {
       const key = se.car || se.vin;
@@ -2790,10 +2796,7 @@ $('#hlEvAdd').onclick = () => {
   paintHealth();
 };
 $('#hlExport').onclick = () => {
-  const st = hlState(), a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'Foxio Móvil', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: st }, null, 1)], { type: 'application/json' }));
-  a.download = 'salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  bajar('salud-' + (HL.demo ? 'simulado' : hlVin() || 'auto') + '.json', JSON.stringify({ app: 'Foxio Móvil', version: APP_VERSION, vin: HL.demo ? 'simulado' : hlVin(), salud: hlState() }, null, 1), 'application/json');
 };
 $('#hlDemo').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-hldemo]'); if (!b) return;
@@ -3351,7 +3354,7 @@ $('#amOk').onclick = () => { carSet('amano', { tel: $('#amTel').value.trim().sli
 $('#amNo').onclick = () => finTemas();
 function finTemas() { if ($('#dTemas').open) $('#dTemas').close(); repintar(); toast(temasEf().length ? 'Listo. Te aviso sólo de lo que elegiste.' : 'Listo. No sigo nada por ahora: lo cambiás cuando quieras.'); }
 $('#rgList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-edit]'); if (b) openRec(recsOf().find((r) => r.id === b.dataset.edit), { edit: true }); });
-$('#rgCsv').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + REG.toCSV(recsOf())], { type: 'text/csv' })); a.download = 'registro-' + (curCar() || 'auto') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
+$('#rgCsv').onclick = () => { bajar('registro-' + (curCar() || 'auto') + '.csv', '\ufeff' + REG.toCSV(recsOf()), 'text/csv'); };
 
 // Fotos: se guarda una copia reducida en el teléfono (IndexedDB)
 const fotoPut = (id, blob) => tx('fotos', 'readwrite', (t) => t.objectStore('fotos').put({ id, blob }));
@@ -3635,7 +3638,7 @@ const saveSh = () => { SH.on = $('#shOn').checked; SH.viajes = $('#shViajes').ch
 $('#shVer').onclick = () => { const p = $('#shPre'); p.hidden = !p.hidden; p.textContent = JSON.stringify(paquete(), null, 1) || 'Elegí un auto primero.'; };
 $('#shSend').onclick = async () => {
   const p = paquete(); if (!p) { $('#shMsg').textContent = 'Elegí un auto primero.'; return; }
-  if (!(AI.cfg.url && AI.cfg.codigo)) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 1)], { type: 'application/json' })); a.download = 'foxio-datos-' + p.anon.slice(0, 6) + '.json'; document.body.appendChild(a); a.click(); a.remove(); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
+  if (!(AI.cfg.url && AI.cfg.codigo)) { bajar('foxio-datos-' + p.anon.slice(0, 6) + '.json', JSON.stringify(p, null, 1), 'application/json'); $('#shMsg').textContent = 'Sin servidor configurado: el paquete se descargó en el teléfono y no se mandó a ningún lado.'; return; }
   $('#shMsg').textContent = 'Enviando…';
   try { const r = await fetch(AI.cfg.url.replace(/\/+$/, '') + '/datos', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AI.cfg.codigo }, body: JSON.stringify(p) }); const j = await r.json().catch(() => ({})); $('#shMsg').textContent = r.ok ? 'Enviado. Gracias.' : 'No se pudo enviar: ' + (j.error || r.status); if (r.ok) { SH.ultimo = Date.now(); LS.set('compartir', SH); } }
   catch (e) { $('#shMsg').textContent = 'No se pudo enviar: sin conexión con el servidor.'; }
@@ -3691,7 +3694,7 @@ $('#hmFoot').addEventListener('change', (ev) => { if (ev.target.id === 'hmDemo')
 // No recarga con un adaptador real conectado ni con una ventana abierta, para no cortar un viaje ni perder lo que se está cargando.
 let updT = 0;
 async function checkUpdate() {
-  if (location.protocol !== 'https:' || Date.now() - updT < 60000 || !navigator.onLine) return; updT = Date.now();
+  if (NAT || location.protocol !== 'https:' || Date.now() - updT < 60000 || !navigator.onLine) return; updT = Date.now();
   try {
     const m = (await (await fetch('./index.html?v=' + Date.now(), { cache: 'no-store' })).text()).match(/const APP_VERSION = '([^']+)'/);
     if (!m || m[1] === APP_VERSION) return;
@@ -3707,6 +3710,142 @@ setTimeout(checkUpdate, 2500); setInterval(checkUpdate, 300000);
 if (DEMO.on) setTimeout(() => { if (!S.connected && !S.connecting) connect(true); }, 1200); // al reabrir la app en modo demostración
 setView('home');
 
+// ---------- App nativa (carpeta android/) ----------
+// window.Foxio lo pone la app Android. En Chrome no existe y nada de esto corre, salvo la copia de datos.
+const NAT = window.Foxio || null, NQ = { n: 0, p: new Map(), t: null, imp: false };
+const natPedir = (f, ...a) => new Promise((res, rej) => { const id = ++NQ.n; NQ.p.set(id, { res, rej }); f(id, ...a); });
+window.__natRes = (id, ok, v) => { const p = NQ.p.get(id); if (!p) return; NQ.p.delete(id); if (ok) p.res(v); else p.rej(new Error(v || 'no se pudo')); };
+window.__natDatos = (s) => { if (NQ.t && NQ.t.onData) NQ.t.onData(s); };
+window.__natCorte = () => { if (NQ.t && NQ.t.onDrop) NQ.t.onDrop(); };
+const natAdaptador = () => { try { return JSON.parse(NAT.adaptador() || 'null'); } catch (e) { return null; } };
+async function natTransport(todos, known) {
+  const dev = known || JSON.parse(await natPedir((id) => NAT.elegir(id, !!todos)));
+  const t = { name: dev.name, dev, onData: null, onDrop: null };
+  t.open = () => natPedir((id) => NAT.abrir(id));
+  t.write = (s) => natPedir((id) => NAT.escribir(id, s));
+  t.close = () => { t.onDrop = null; if (NQ.t === t) NQ.t = null; NAT.cerrar(); };
+  NQ.t = t;
+  try { await t.open(); } catch (e) { NQ.t = null; throw e; }
+  return t;
+}
+// Qué pide el grabador cuando la app no está a la vista: lo mismo que esta pantalla, agrupado igual.
+function natPlan() {
+  const l = [...S.supported].filter((p) => { const e = OBD.byPid.get(p); return p < 0x100 && !(e && (e.st || e.custom)); });
+  const rap = ['0C', '0D', '0B', '10', '11', '04', '06', '07', '05', '0F', '42', '44'], esRap = (p) => rap.includes(ID(p)) || S.fav.has(ID(p));
+  const grupos = (x) => {
+    const out = [], ag = x.filter((p) => S.batch > 1 && (OBD.byPid.get(p) || {}).b);
+    for (let i = 0; i < ag.length; i += S.batch) out.push('01' + ag.slice(i, i + S.batch).map(H).join(''));
+    return out.concat(x.filter((p) => !ag.includes(p)).map((p) => '01' + H(p)));
+  };
+  return { rapidos: grupos(l.filter(esRap)), lentos: grupos(l.filter((p) => !esRap(p))) };
+}
+// La app dejó de estar a la vista: el adaptador pasa al grabador. No es un corte, no hay que reintentar.
+function natRelevo() {
+  if (NQ.t) { NQ.t.onDrop = null; NQ.t = null; }
+  if (S.demo || !S.t) return;
+  S.running = false; S.connected = false; S.t = null; endSession(); paintConn();
+}
+window.__natVista = (si) => { if (si) { AU.t = 0; AU.n = 0; natImportar(); setTimeout(natImportar, 4000); autoConnect(); } else natRelevo(); };
+window.__natAtras = () => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (d) { d.close(); return true; } if (UI.view !== 'home') { setView('home'); return true; } return false; };
+
+// Convierte lo grabado sin la pantalla en las mismas filas que guarda esta app, con el mismo código.
+function natLeer(txt) {
+  const l = txt.split('\n'); let cab; try { cab = JSON.parse(l[0]); } catch (e) { return null; }
+  let proto = '6', vin = null; const rows = [];
+  for (const x of l.slice(1)) {
+    const [ts, cmd, r] = x.split('\t'), t = +ts; if (!t || r == null) continue;
+    const resp = r.replace(/\|/g, '\n');
+    if (cmd === 'ATDPN') { const d = resp.trim().replace(/^A/i, ''); if (/^[0-9A-C]$/i.test(d)) proto = d; continue; }
+    const pr = OBD.parse(resp, proto);
+    if (cmd === '0902' || cmd === '22F190') { const v = OBD.vin(pr); if (v && VIN_RE.test(v)) vin = v; continue; }
+    if (!/^01/.test(cmd)) continue;
+    const pids = OBD.hexToBytes(cmd.slice(2)), d = pr.ecus[OBD.mainEcu(pr)], m = d ? OBD.split01(d, pids) : {};
+    for (const p of pids) if (m[p] && !OBD.BITMAP.includes(p)) { const v = OBD.decode(p, m[p]); rows.push({ t, p: ID(p), v: Number.isFinite(v.v) ? +v.v.toFixed(4) : (v.txt != null ? String(v.txt) : ''), raw: v.raw }); }
+  }
+  return { cab, vin, rows };
+}
+const UNIR = 3 * 60000; // abrir la app en medio de un viaje no lo parte en dos
+async function natImportar() {
+  if (!NAT || NQ.imp) return; NQ.imp = true;
+  try {
+    while (recuperando) await sleep(100); // los dos escriben la ficha del viaje: de a uno
+    for (const n of JSON.parse(NAT.pendientes())) {
+      const v = natLeer(NAT.leer(n));
+      if (!v || !v.rows.length) { NAT.borrar(n); continue; }
+      const l = await sessions(), t0 = v.rows[0].t, t1 = v.rows[v.rows.length - 1].t;
+      if (!l.some((x) => x.id === v.cab.id || (x.tramos || []).includes(v.cab.id))) {
+        const car = v.vin || CARS.byDev[v.cab.mac] || 'sin-vin'; if (v.vin) { addCar(v.vin); migrateSinVin(v.vin); }
+        const fin = (x) => (x.fin ? Date.parse(x.fin) : x.id);
+        const cerca = l.find((x) => !x.simulador && (x.car || x.vin) === car && !(DB.sess && DB.sess.id === x.id) && t0 >= x.id && t0 - fin(x) < UNIR);
+        const se = cerca ? Object.assign({}, cerca, { filas: cerca.filas + v.rows.length, fin: new Date(Math.max(t1, fin(cerca))).toISOString() })
+          : { id: v.cab.id, inicio: new Date(v.cab.id).toISOString(), fin: new Date(t1).toISOString(), vin: v.vin, car, adaptador: v.cab.nombre, simulador: false, filas: v.rows.length, sinPantalla: true };
+        delete se.analizado; delete se.motivo; se.tramos = [...(se.tramos || []), v.cab.id];
+        // Filas y ficha en la misma transacción: si algo falla no queda a medias y el archivo se vuelve a leer
+        await tx(['rows', 'sessions'], 'readwrite', (t) => { const r = t.objectStore('rows'); for (const x of v.rows) r.add(Object.assign({ s: se.id }, x)); t.objectStore('sessions').put(se); });
+        const ult = (p) => v.rows.filter((x) => x.p === p && typeof x.v === 'number').pop(), o = ult('A6'), b = ult('42'), nuevo = (k, x) => { if ((LS.get(k, null) || { t: 0 }).t < x.t) LS.set(k, x); };
+        if (o && car !== 'sin-vin') nuevo('odo:' + car, { t: o.t, km: Math.round(o.v) });
+        if (b && car !== 'sin-vin') nuevo('bat:' + car, { t: b.t, v: +b.v.toFixed(2), enMarcha: true });
+        if (v.vin) LS.set('lastCar', v.vin);
+      }
+      NAT.borrar(n);
+    }
+  } catch (e) { setStatus('No pude leer un viaje grabado: ' + e.message, 'warn'); } finally { NQ.imp = false; }
+  recoverTrips(); HL.eval = null; UI.sig = ''; UI.regSig = ''; paintCarSel();
+}
+if (NAT) { NAT.auto(REC.auto); setTimeout(natImportar, 800); setInterval(() => { if (document.visibilityState === 'visible') natImportar(); }, 60000); const e = NAT.error(); if (e) console.warn('Grabador: ' + e); }
+
+// Guardar un archivo de texto: en Chrome es una descarga; la app nativa lo deja en Descargas.
+function bajar(nombre, texto, tipo) {
+  if (NAT) { setStatus(NAT.guardar(nombre, tipo, texto) ? 'Guardado en Descargas: ' + nombre : 'No se pudo guardar ' + nombre); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: tipo })); a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// ---------- Copia de todos los datos, para pasarlos de Chrome a la app o a otro teléfono ----------
+const SIN_COPIAR = /^(bridge:tok|bridge|ia|lastDevId|carByDev|demoOn)$|:demo$/; // claves privadas, y lo que sólo vale en este teléfono
+const b64 = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function copiaCrear() {
+  await flush();
+  const ls = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!SIN_COPIAR.test(k)) ls[k] = localStorage.getItem(k); }
+  const todo = (s) => tx(s, 'readonly', (t) => t.objectStore(s).getAll()).then((r) => r.result || []), se = (await sessions()).filter((x) => !x.simulador), rows = [];
+  for (const x of se) for (const r of await sessionRows(x.id)) rows.push([r.s, r.t, r.p, r.v, r.raw]);
+  const fotos = []; for (const f of await todo('fotos')) { const o = {}; for (const k in f) o[k] = f[k] instanceof Blob ? { b64: await b64(f[k]) } : f[k]; fotos.push(o); }
+  return { foxio: 1, creado: new Date().toISOString(), ls, sesiones: se, filas: rows, fotos };
+}
+// Suma lo de la copia a lo que ya hay. Repetirlo no duplica: las grabaciones y las listas se comparan por su identificador.
+async function copiaCargar(c) {
+  if (!c || c.foxio !== 1 || !c.ls || !Array.isArray(c.sesiones) || !Array.isArray(c.filas)) throw new Error('ese archivo no es una copia de Foxio.');
+  const hay = new Set((await sessions()).map((x) => x.id)), nuevas = c.sesiones.filter((x) => !hay.has(x.id)), ids = new Set(nuevas.map((x) => x.id)), fotos = [];
+  for (const f of c.fotos || []) { const o = {}; for (const k in f) o[k] = f[k] && f[k].b64 ? await (await fetch(f[k].b64)).blob() : f[k]; fotos.push(o); }
+  await tx(['rows', 'sessions', 'fotos'], 'readwrite', (t) => {
+    const r = t.objectStore('rows'), s = t.objectStore('sessions'), ft = t.objectStore('fotos');
+    for (const x of c.filas) if (ids.has(x[0])) r.add({ s: x[0], t: x[1], p: x[2], v: x[3], raw: x[4] });
+    for (const x of nuevas) s.put(x);
+    for (const f of fotos) ft.put(f);
+  });
+  const clave = (x) => (x && typeof x === 'object' ? String(x.id ?? x.key ?? x.t ?? JSON.stringify(x)) : JSON.stringify(x));
+  const unir = (a, b) => { const v = new Set(b.map(clave)); return [...b, ...a.filter((x) => !v.has(clave(x)))]; };
+  for (const k in c.ls) {
+    if (SIN_COPIAR.test(k)) continue;
+    let v = c.ls[k]; const act = localStorage.getItem(k);
+    if (act != null) try {
+      const a = JSON.parse(act), b = JSON.parse(v);
+      if (Array.isArray(a) && Array.isArray(b)) v = JSON.stringify(unir(a, b));
+      else if (/^salud:/.test(k) && a.trips && b.trips) v = JSON.stringify(Object.assign({}, b, { trips: unir(a.trips, b.trips).sort((x, y) => x.t - y.t), events: unir(a.events || [], b.events || []).sort((x, y) => x.t - y.t) }));
+      else if (/^(bat|odo|motor):/.test(k) && a.t > b.t) v = act;
+    } catch (e) {}
+    localStorage.setItem(k, v);
+  }
+  return nuevas.length;
+}
+$('#cpGuardar').onclick = async () => { $('#cpDatos').textContent = 'Preparando…'; try { const c = await copiaCrear(); bajar('foxio-copia-' + c.creado.slice(0, 10) + '.json', JSON.stringify(c), 'application/json'); $('#cpDatos').textContent = 'Guardada en Descargas, con ' + c.sesiones.length + (c.sesiones.length === 1 ? ' grabación.' : ' grabaciones.'); } catch (e) { $('#cpDatos').textContent = 'No se pudo: ' + e.message; } };
+$('#cpCargar').onclick = () => $('#cpArch').click();
+$('#cpArch').onchange = async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; $('#cpDatos').textContent = 'Cargando…';
+  try { const n = await copiaCargar(JSON.parse(await f.text())); $('#cpDatos').textContent = 'Listo, se sumaron ' + n + ' grabaciones.'; setTimeout(() => location.reload(), 1500); } catch (e) { $('#cpDatos').textContent = 'No se pudo: ' + (e instanceof SyntaxError ? 'ese archivo no es una copia de Foxio.' : e.message); }
+};
+
+
 
 // ---------- Eventos ----------
 // Un toque manual corta la búsqueda automática
@@ -3720,7 +3859,7 @@ $('#bLogs').onclick = openLogs;
 ['#recAuto', '#recEvery', '#recGps', '#recAcc'].forEach((id) => ($(id).onchange = saveRec));
 $('#bBridge').onclick = openBridge;
 $('#bCar').onclick = () => { paintCar(); $('#cpMsg').textContent = ''; $('#dCar').showModal(); };
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NAT && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#bInstall').hidden = false; });
 window.addEventListener('appinstalled', () => { $('#bInstall').hidden = true; });
@@ -3740,11 +3879,11 @@ $$('dialog [data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').
 $('#brSave').onclick = saveBridge;
 $('#brForget').onclick = () => { BR.token = ''; LS.set('bridge:tok', ''); BR.cfg.on = false; LS.set('bridge', BR.cfg); openBridge(); };
 
-if (!navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá Chrome en Android o en la computadora. El simulador funciona igual.', 'warn');
+if (!NAT && !navigator.bluetooth) setStatus('Este navegador no tiene Web Bluetooth: usá Chrome en Android o en la computadora. El simulador funciona igual.', 'warn');
 else setStatus('Enchufá el adaptador, poné el contacto y tocá Conectar.');
 buildGrid(); paintConn(); paintBridge();
 // Sin pantalla de inicio propia: al abrir la app instalada, Android ya muestra una (ícono y nombre del manifest). Dos seguidas se veían como un doble splash.
-window.__obd = { S, BR, OBD, runOp, SC, SALUD, HL, recoverTrips, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
+window.__obd = { natImportar, copiaCrear, copiaCargar, S, BR, OBD, runOp, SC, SALUD, HL, recoverTrips, CARS, setCar, openCars, carKey, REG, IA, AI, SH, armarContexto, paquete, setView, genResumen, openRec, recibirIA, tripDone, setDemo, openTemas, yaLoHice, todaviaNo };
 }
 
 </script>

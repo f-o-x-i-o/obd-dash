@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' version '8.12.0' }
+// Sin dependencias: la interfaz es la misma index.html de la PWA, copiada al compilar.
+def web = tasks.register('copiarWeb', Copy) {
+  from(rootDir.parentFile) { include 'index.html', '*.png', 'manifest.webmanifest' }
+  into layout.buildDirectory.dir('web/www')
+}
+android {
+  namespace 'com.foxio.movil'
+  compileSdk 36
+  defaultConfig { applicationId 'com.foxio.movil'; minSdk 31; targetSdk 34; versionCode 1; versionName '0.1-prueba' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  sourceSets.main.assets.srcDirs = [layout.buildDirectory.dir('web')]
+  // Firma: FOXIO_KEYSTORE y FOXIO_KEYPASS. Sin eso se firma con la clave de depuración de esa máquina.
+  signingConfigs { prueba { if (System.getenv('FOXIO_KEYSTORE')) { storeFile file(System.getenv('FOXIO_KEYSTORE')); storePassword System.getenv('FOXIO_KEYPASS'); keyAlias 'foxio'; keyPassword System.getenv('FOXIO_KEYPASS') } } }
+  buildTypes { release { signingConfig System.getenv('FOXIO_KEYSTORE') ? signingConfigs.prueba : signingConfigs.debug } }
+  lint { abortOnError true; checkReleaseBuilds true; disable 'OldTargetApi', 'GradleDependency' }
+}
+preBuild.dependsOn web
